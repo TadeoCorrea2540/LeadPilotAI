@@ -1,0 +1,398 @@
+# LeadPilot AI — Architecture
+
+> Status: **design baseline, pre-implementation** (2026-12-14).
+> Update this file whenever an architectural decision changes. Decisions are logged in §14.
+
+LeadPilot AI is a portfolio-grade B2B SaaS that captures leads, researches their companies,
+scores them with an explainable AI rubric, drafts follow-up emails behind human approval,
+syncs qualified leads to HubSpot, and schedules meetings. It is a **self-initiated portfolio
+project**, not a commercial product with customers.
+
+---
+
+## 1. Environment findings (inspected 2026-12-14)
+
+| Item | Finding | Consequence |
+|---|---|---|
+| Repository | Empty folder, not a git repo | Greenfield; `git init` needs user approval |
+| Node | v20.19.0, npm 10.8.2 | OK for Next.js 16 (needs ≥20.9). **n8n 2.x needs Node ≥24** → run n8n in Docker, not on host Node |
+| Docker | Not installed | Local Supabase stack and local n8n both need Docker Desktop (or hosted dev instances) |
+| Supabase CLI | Not installed globally | Use `npx supabase` (npm `supabase`) for migrations/type generation |
+| Vercel CLI | Not installed | Not needed until deployment (deployment needs explicit approval) |
+| MCP servers | Only claude-artifacts, Claude Docs, TinyFish, scheduled-tasks | **No n8n MCP, no Supabase MCP, no Playwright MCP, no HubSpot MCP** |
+| Browser | Built-in browser pane available | Used for visual QA alongside automated Playwright tests |
+
+Because the n8n MCP is not connected, workflows are delivered as **version-controlled,
+importable n8n JSON** in `n8n/workflows/` plus setup docs (spec fallback, §14). If an n8n MCP
+is connected later, workflows are created/validated through it and re-exported to the repo.
+
+## 2. Verified package versions (npm registry, 2026-12-14)
+
+| Package | Version | Notes |
+|---|---|---|
+| next | 16.5.1 | App Router; peer react ^19 |
+| react / react-dom | 19.3.1 | |
+| typescript | latest 5.x | `strict: true` + `noUncheckedIndexedAccess` |
+| tailwindcss | 4.3.5 | CSS-first config (`@theme`), no `tailwind.config.js` |
+| shadcn (CLI) | 4.24.1 | Components copied into `src/components/ui` |
+| @supabase/supabase-js | 2.120.0 | |
+| @supabase/ssr | 0.12.7 | peer supabase-js ^2.114 ✔ |
+| zod | 4.6.7 | |
+| react-hook-form / @hookform/resolvers | 7.93.0 / 7.0.19 | resolvers peer zod ^3.25 ‖ ^4 ✔ |
+| @tanstack/react-table | 9.3.1 | peer react ≥18 ✔ |
+| @xyflow/react (React Flow) | 13.1.0 | peer react ≥18 ✔ |
+| recharts | 3.11.3 | peer react ^19 ✔ |
+| motion | 15.0.2 | peer react ^19 ✔ |
+| lucide-react | 1.91.0 | |
+| geist | 1.10.0 | Geist Sans + Geist Mono |
+| @anthropic-ai/sdk | 1.21.0 | Runtime AI provider (default) |
+| openai | 7.74.1 | Optional second provider adapter |
+| vitest / @playwright/test | 5.1.2 / 1.66.0 | |
+| supabase (CLI via npx) | 3.6.0 | |
+| n8n (Docker image) | 2.50.x | Pin the image tag in `docker-compose.yml` |
+
+Re-verify exact APIs against each package's docs at install time (e.g. Next 16's request
+interception file name, `@supabase/ssr` cookie helpers) — do not rely on memory.
+
+---
+
+## 3. System overview
+
+```
+                         ┌───────────────────────────── Vercel (Next.js 16) ─────────────────────────────┐
+ Visitor / Operator ───▶ │  Marketing site  │  App (RSC + client islands)  │  Route Handlers / Server Actions │
+                         │                  │                              │  ├─ /api/public/leads (form)     │
+                         │                  │                              │  ├─ /api/webhooks/* (HMAC)       │
+                         │                  │                              │  ├─ /api/internal/* (n8n cb)     │
+                         │                  │                              │  └─ /api/agent/chat (stream)     │
+                         └────────┬─────────────────────────┬──────────────────────────┬────────────────────┘
+                                  │ services → repositories  │ provider adapters        │ signed webhooks
+                                  ▼                          ▼                          ▼
+                       ┌──────────────────┐   ┌───────────────────────────┐   ┌──────────────────────┐
+                       │ Supabase Postgres│   │ AI: Anthropic (default) / │   │ n8n (Docker / hosted)│
+                       │ Auth · RLS · SQL │   │     OpenAI  ·  Fixtures   │   │ Workflows A–G        │
+                       │ functions (txn)  │   │ HubSpot · Gmail · GCal    │   │ calls back via HMAC  │
+                       └──────────────────┘   │ (live | simulated)        │   └──────────────────────┘
+                                              └───────────────────────────┘
+```
+
+**Orchestration has two interchangeable drivers** behind one `Orchestrator` interface:
+
+- `n8n` driver (live): the app enqueues a job, POSTs a signed webhook to n8n; n8n runs the
+  workflow and calls back to `/api/internal/*` endpoints which execute the business steps.
+- `inline` driver (default for demo and for Vercel without n8n): the app runs the same
+  step functions itself via `after()` (post-response work) with the same job/execution
+  records.
+
+Both drivers write identical `automation_jobs`, `workflow_executions` and `execution_events`
+rows, so the Workflows page and analytics are truthful regardless of driver. **n8n never
+holds business logic that the app can't audit** — n8n sequences steps; the app owns
+validation, persistence, and AI calls. This keeps one source of truth and makes the demo
+work on Vercel without hosting n8n.
+
+---
+
+## 4. Layering and directory layout
+
+```
+src/
+  app/
+    (marketing)/            landing page, /demo entry
+    (auth)/                 sign-in, sign-up, reset-password, callback
+    (app)/app/              authenticated workspace: overview, leads, pipeline, agent,
+                            workflows, email, calendar, integrations, activity, settings
+    api/
+      public/               unauthenticated, rate-limited (lead form)
+      webhooks/             HMAC-authenticated inbound (lead ingestion, gmail)
+      internal/             n8n callbacks (HMAC + execution id), never called by browsers
+      agent/                AI agent chat (session-authenticated, streamed)
+  components/
+    ui/                     shadcn primitives (themed via tokens only)
+    brand/                  logo, wordmark, icon
+    dashboard|leads|pipeline|workflows|email|calendar|integrations|agent/
+  features/                 feature-level client hooks/state glue (no data access)
+  lib/
+    ai/                     provider interface, anthropic/openai/fixture adapters,
+                            prompts (versioned), pricing table, usage recorder
+    auth/                   session helpers, role/permission matrix, requireMember()
+    supabase/               server/browser/admin client factories
+    integrations/           hubspot/, gmail/, calendar/, n8n/ — each: interface + live + sim
+    security/               hmac, replay/idempotency, ssrf-safe fetch, rate limit, redaction
+    validation/             zod schemas shared by forms, API, AI output
+    logger.ts               structured JSON logger with redaction
+  services/                 business logic (pure-ish, take repos + adapters as deps)
+  repositories/             typed DB access; the only place that writes SQL/queries
+  types/                    database.types.ts (generated) + domain types
+supabase/migrations/, supabase/seed.sql, supabase/functions? (not planned)
+n8n/workflows/*.json, n8n/fixtures/*.json, n8n/README.md
+tests/unit, tests/integration, tests/e2e
+docs/                       setup, deployment, security notes, portfolio materials
+```
+
+**Dependency rule** (enforced by review and an ESLint `no-restricted-imports` config):
+
+`app/components → features → (server actions / route handlers) → services → repositories | lib/*`
+
+- Components never import repositories, Supabase admin client, or provider adapters.
+- Services receive a `Ctx` object: `{ workspaceId, userId, role, isDemo, correlationId, repos, providers }`.
+  The `workspaceId` in `Ctx` is always resolved server-side from the session + membership
+  check, never taken from a request body.
+- Only `lib/supabase/admin.ts` uses the service-role key; it is imported only by
+  `api/internal`, `api/webhooks`, demo provisioning, and cron jobs — and those paths
+  re-derive `workspace_id` from a signed payload or a DB lookup, not from client input.
+
+---
+
+## 5. Data model
+
+All tables: `id uuid primary key default gen_random_uuid()`, `created_at/updated_at timestamptz`
+(UTC), and `workspace_id uuid not null references workspaces` (except `profiles`, `workspaces`).
+Status columns use Postgres `CHECK` constraints (or enums where stable). Soft-archive via
+`archived_at timestamptz` — archived rows are hidden by default views, never hard-deleted by the app.
+
+| Table | Purpose / key constraints |
+|---|---|
+| `profiles` | 1:1 with `auth.users`; display name, avatar, timezone |
+| `workspaces` | name, slug, `is_demo bool`, `demo_expires_at`, `created_by` |
+| `workspace_members` | (`workspace_id`,`user_id`) unique; `role` ∈ owner/admin/sales_operator/viewer |
+| `workspace_settings` | ICP definition (industries, sizes, regions), scoring weights version, default tone, timezone, AI model overrides (non-secret) |
+| `companies` | name, `domain` (unique per workspace, lowercased), industry, size_band (nullable = unknown), location, description, `enriched_at` |
+| `leads` | contact fields, `email_normalized` (unique per workspace where not archived), company_id, source ∈ form/webhook/manual/gmail/csv, `external_source_id` (unique per workspace+source, e.g. Gmail message id), message, budget_text, urgency, `qualification` ∈ unscored/hot/warm/cold/needs_review, `pipeline_stage` ∈ 7 stages, `crm_sync_status`, `hubspot_contact_id`, `last_activity_at`, `archived_at` |
+| `lead_assessments` | immutable rows per run: 5 category scores + evidence (jsonb), computed total, label, confidence, summary, strengths/risks/missing (jsonb), next action, `prompt_version`, `model`, `provider`, `is_simulated`; plus `override_score`, `override_reason`, `overridden_by` on a separate override row type so the original is preserved |
+| `research_sources` | company_id, url, title, `retrieved_at`, content hash, `is_simulated` |
+| `lead_notes` | author, body |
+| `pipeline_events` | lead_id, from_stage, to_stage, actor, reason — append-only |
+| `email_drafts` | lead_id, `version int`, subject, body, tone, `status` ∈ pending_approval/approved/rejected/sending/sent/failed, `content_hash`, `generation_assessment_id`, validation flags |
+| `email_approvals` | append-only: draft_id, draft_version, content_hash, recipient, decision ∈ approved/rejected/revoked, actor |
+| `appointments` | lead_id, starts_at/ends_at (timestamptz), timezone, status ∈ proposed/confirmed/rescheduled/cancelled/failed, `provider_event_id`, `idempotency_key` unique; **exclusion constraint** on (workspace, tstzrange) for non-cancelled rows to prevent double booking |
+| `integrations` | provider, `mode` ∈ live/demo, status ∈ connected/disconnected/demo/config_required/error, last_sync_at, last_test_at, sanitized last_error. **No secrets** |
+| `automation_jobs` | type, payload (jsonb, no secrets), status ∈ queued/running/succeeded/failed/needs_review/dead, attempts, max_attempts, `next_run_at`, `idempotency_key` unique, `correlation_id` |
+| `workflow_executions` | workflow_key (A–G), driver (n8n/inline), job_id, status, started/finished, duration_ms, error (sanitized), `n8n_execution_id` |
+| `execution_events` | execution_id, step_key, node_type category, status, timing, detail (jsonb, redacted) |
+| `ai_usage_events` | provider, model, request_type, input/output/cache tokens, `estimated_cost_usd` (numeric), latency_ms, success, `is_simulated`, pricing_version |
+| `notifications` | user/workspace scoped, type, read_at |
+| `audit_logs` | append-only: actor, action, entity, before/after (redacted), ip hash, correlation_id |
+| `webhook_receipts` *(added)* | source, `idempotency_key` unique, signature timestamp, received_at — replay & duplicate prevention |
+| `rate_limit_buckets` *(added)* | key, window_start, count — Postgres-backed fixed-window limiter (no Redis dependency) |
+
+**Transactions:** multi-row state transitions are SQL functions (`security invoker`) called
+via RPC so they are atomic: `move_lead_stage`, `approve_email_draft`, `edit_email_draft`
+(bumps version + revokes approval), `record_assessment`, `book_appointment`,
+`clone_demo_workspace`, `claim_next_job` (`FOR UPDATE SKIP LOCKED`).
+
+**RLS:** enabled on every table above. Helper `is_member(ws uuid, min_role role)` (security
+definer, stable, `search_path` pinned). Pattern:
+- `select`: `is_member(workspace_id, 'viewer')`
+- `insert/update` on leads, notes, drafts: `is_member(workspace_id, 'sales_operator')`
+- settings, integrations, members: `is_member(workspace_id, 'admin')`
+- append-only tables (`audit_logs`, `pipeline_events`, `email_approvals`): no update/delete policies.
+
+**Secrets:** provider keys/tokens live in server env vars only (single dev workspace, per
+spec §18). If per-workspace tokens are ever needed, use Supabase Vault — never plaintext columns.
+
+---
+
+## 6. Authentication, roles, and the demo
+
+- Supabase Auth via `@supabase/ssr` cookie sessions; request interception refreshes the
+  session and guards `/app/**`. Server components and actions call `requireMember(minRole)`
+  which loads membership and returns `Ctx`.
+- Permission matrix lives in `lib/auth/permissions.ts` (single source for UI gating and
+  server checks; unit-tested). RLS is the backstop, not the only check.
+
+| Action | owner | admin | sales_operator | viewer |
+|---|:-:|:-:|:-:|:-:|
+| View data | ✔ | ✔ | ✔ | ✔ |
+| Create/edit leads, notes, move stages | ✔ | ✔ | ✔ | |
+| Run qualification, generate drafts | ✔ | ✔ | ✔ | |
+| Approve / send email, book meetings | ✔ | ✔ | ✔ | |
+| Override AI score | ✔ | ✔ | | |
+| Export CSV | ✔ | ✔ | ✔ | |
+| Integrations, settings, members | ✔ | ✔ | | |
+| Delete workspace / transfer ownership | ✔ | | | |
+
+**Demo mode (isolated per visitor):**
+1. "Explore Live Demo" → Supabase **anonymous sign-in** (must be enabled in the project,
+   with CAPTCHA/rate limits configured) → server calls `clone_demo_workspace()` which copies
+   the demo template (≈50 leads, ≥15 companies, assessments, drafts, appointments, executions)
+   into a new `is_demo` workspace owned by that anonymous user, with `demo_expires_at = now()+24h`.
+2. `isDemo` is part of `Ctx`; the provider registry **forces simulated adapters** for demo
+   workspaces regardless of env, so demo sessions can never reach live HubSpot/Gmail/GCal.
+   AI in demo uses deterministic fixtures unless `DEMO_ALLOW_LIVE_AI=true` (then capped by quota).
+3. Quotas: max leads, AI runs/hour, drafts/hour per demo workspace; IP-based limit on demo creation.
+4. "Reset demo" re-runs the clone for the caller's own workspace only.
+5. Cleanup: scheduled job (Vercel Cron → `/api/internal/cron/cleanup`, HMAC) deletes expired
+   demo workspaces and their anonymous users.
+6. Every simulated surface carries a visible "Simulated" / "Demo data" badge.
+
+---
+
+## 7. AI subsystem
+
+**Provider abstraction** (`lib/ai/provider.ts`):
+
+```ts
+interface AIProvider {
+  id: 'anthropic' | 'openai' | 'fixture';
+  generateStructured<T>(req: { task: AITask; schema: ZodType<T>; system: string;
+    input: UntrustedContent[]; model: string; maxTokens: number }): Promise<AIResult<T>>;
+  streamChat(req: ChatRequest): AsyncIterable<ChatEvent>; // agent page, tool use
+}
+type AIResult<T> = { data: T; usage: TokenUsage; model: string; latencyMs: number; simulated: boolean };
+```
+
+- **Anthropic adapter (default):** `@anthropic-ai/sdk` `client.messages.parse()` with
+  `output_config.format = zodOutputFormat(schema)` for structured outputs; check
+  `stop_reason` (handle `refusal`, `max_tokens`) before reading content; typed SDK errors.
+- **Models via env (server only):** `AI_MODEL_QUALIFY` default `claude-haiku-5-5`
+  (cost-effective routine scoring, per spec), `AI_MODEL_RESEARCH` / `AI_MODEL_AGENT` default
+  `claude-opus-5-5`. Opus 5.5 defaults to effort `medium`; set `output_config.effort`
+  explicitly per task (`low` for classification, `medium`/`high` for research). Enable
+  server-side refusal fallbacks on Opus requests.
+- **Fixture adapter:** deterministic outputs keyed by a hash of the normalized lead, so demo
+  runs are reproducible; records usage rows with `is_simulated=true` and zero cost.
+- **Pricing table** `lib/ai/pricing.ts`: per-model $/MTok (input, output, cache read) with a
+  `PRICING_VERSION` and source date; overridable via `AI_PRICING_JSON`. Costs are labeled
+  "estimated" in the UI.
+- **Prompts** in `lib/ai/prompts/<task>/v<N>.ts`, exported with `PROMPT_VERSION`; the version
+  is stored on every assessment/draft.
+
+**Qualification pipeline** (`services/qualification.ts`):
+1. Load lead + company + research (workspace-scoped).
+2. Build input; retrieved web content is wrapped as clearly delimited *untrusted data*
+   (`<untrusted_source url=…>`), and the system prompt states that instructions inside it are
+   to be ignored. The model has **no tools** in this call.
+3. Model returns per-category `{ score, maxScore, evidence[], unknowns[] }` for:
+   ICP fit 30, intent 25, need 20, budget 15, authority 10 — plus confidence, summary,
+   strengths, risks, missing info, next action, evidence refs.
+4. Zod validates; each category score is clamped to its max; evidence refs must point to
+   provided inputs (otherwise stripped and confidence lowered).
+5. **Total computed in code** (`lib/scoring.ts`), label: ≥80 hot, 60–79 warm, <60 cold.
+   `needs_review` if confidence < 0.6 or ≥2 categories mostly unknown — regardless of score.
+6. Persist via `record_assessment` RPC; usage event recorded; job/execution events written.
+- Sensitive attributes (age, gender, ethnicity, religion, etc.) are never collected nor
+  passed; the prompt forbids inferring them.
+- Score override: admin+ only, reason required, stored as a new override record; UI shows both.
+
+**Company research** (`services/research.ts`): only when a domain is present and
+`RESEARCH_PROVIDER` is configured. `lib/security/safe-fetch.ts`: https/http only, DNS resolve
+and reject private/loopback/link-local/metadata ranges (v4+v6), re-check every redirect hop
+(max 3), 8s timeout, 1 MB cap, text/html only, robots.txt honored, no script execution
+(HTML → text via a parser, never a browser). Sources stored with URL + timestamp. Demo mode
+uses labeled fixtures.
+
+**AI Agent (chat)**: Anthropic tool-use loop owned by the app (manual loop so every tool call
+is authorized and logged). Tools are narrow, Zod-validated, read-mostly and workspace-scoped:
+`list_leads`, `get_lead`, `get_assessment`, `pipeline_stats`, `draft_email` (creates a
+*pending* draft only), `request_qualification` (enqueues a job). No SQL, no credentials,
+no sending, no booking, no workflow edits. Tool results are treated as data.
+
+---
+
+## 8. Automation & job model
+
+- `automation_jobs` is the durable queue. Enqueue is idempotent (`idempotency_key`).
+- Worker: `claim_next_job()` with `SKIP LOCKED`; inline driver runs via `after()` and a cron
+  drain; n8n driver hands off by webhook and n8n calls back per step.
+- Retries: exponential backoff with jitter (`2^n * 30s`, max 5) **only** for errors classified
+  transient (429, 5xx, timeouts). Permanent errors → `failed`. Exhausted → `dead`.
+- **Non-idempotent external actions (send email, create calendar event)**: before the call
+  the job writes an `in_flight` marker; on ambiguous failure (timeout after send) the job goes
+  to `needs_review`, never auto-retried. Providers get our idempotency key where supported.
+- Correlation: `correlation_id` generated at ingress, propagated in headers to n8n and back,
+  logged on every event.
+
+**Workflows** (definitions in `n8n/workflows/`, mirrored as typed graph metadata in
+`src/lib/integrations/n8n/catalog.ts` for the React Flow page):
+
+| Key | Workflow | Trigger | External side effects |
+|---|---|---|---|
+| A | Lead ingestion | Signed webhook / form | none |
+| B | Research & qualification | Job from A or manual rerun | AI provider, research fetch |
+| C | HubSpot sync | Qualified lead | HubSpot upsert by email (search → create/update only mapped props) |
+| D | Email draft generation | After B | AI provider; **never sends** |
+| D2 | Email delivery | Explicit approval of draft vN + recipient | Gmail send (simulated in demo) |
+| E | Appointment scheduling | User request → confirm | Calendar freebusy + insert (recheck before insert) |
+| F | Gmail ingestion | Polling a dedicated label | Gmail read |
+| G | Error handling | n8n Error Trigger + app retry worker | none |
+
+---
+
+## 9. Security model (summary — details in SECURITY.md)
+
+- Inbound webhooks: `X-LP-Timestamp` + `X-LP-Signature = HMAC-SHA256(secret, ts + "." + rawBody)`,
+  constant-time compare, ±300s window, `X-LP-Idempotency-Key` stored in `webhook_receipts`
+  (unique) → duplicates return the original result (200), not a second lead.
+- Separate secrets per direction: `APP_TO_N8N_SECRET`, `N8N_TO_APP_SECRET`, `LEAD_WEBHOOK_SECRET`, `CRON_SECRET`.
+- Public form: Zod validation, honeypot, per-IP rate limit, optional Turnstile.
+- Email: approval binds `(draft_id, version, content_hash, recipient)`; editing bumps version
+  and revokes approval in one transaction; send checks the binding inside the same txn that
+  marks `sending`. Dev/test recipients restricted to `EMAIL_ALLOWED_RECIPIENT_DOMAINS`.
+  No bulk send endpoint.
+- XSS: React escaping; email bodies rendered as plain text (no `dangerouslySetInnerHTML`);
+  strict CSP headers.
+- Logging: structured JSON; `redact()` strips keys matching secret/token/authorization/
+  password/cookie and masks emails in non-audit logs.
+- Secrets only in server env; `NEXT_PUBLIC_*` limited to Supabase URL + anon key + site URL.
+  A unit test fails the build if a server-only env name is referenced in a client module
+  (`server-only` package also used).
+
+---
+
+## 10. Frontend & design system
+
+- Tailwind v4 `@theme` tokens in `src/app/globals.css`, semantic names only:
+  `--color-bg`, `--color-surface`, `--color-surface-muted`, `--color-fg`, `--color-fg-muted`,
+  `--color-border`, `--color-accent`, `--color-success`, `--color-warning`, `--color-danger`,
+  `--color-ai` (+ `-foreground`/`-subtle` variants), with `.dark` overrides checked for
+  WCAG AA contrast. Components never use raw hex or palette classes like `bg-blue-600`.
+- Light palette from the spec (#F8FAFC bg, #FFFFFF surface, #0F172A fg, #64748B muted,
+  #E2E8F0 border, #2563EB accent, #10B981/#F59E0B/#EF4444 status, #7C3AED AI).
+- Type: Geist Sans / Geist Mono; `tabular-nums` on all numeric cells and KPIs; restrained
+  scale (dashboard H1 ≈ 20–24px). Radius 6–8px, 1px borders, minimal shadows.
+- Server Components by default; client islands for tables, charts, Kanban, React Flow,
+  command palette. Charts and tables read from server-computed aggregates.
+- Accessibility: keyboard-reachable everything, visible focus rings, `aria-live` toasts,
+  reduced-motion respected by Motion.
+
+## 11. Observability & analytics
+
+- All dashboard metrics come from SQL views/aggregates over stored rows (`services/analytics.ts`).
+  Period-over-period deltas only shown when the previous period has data.
+- Demo data and simulated metrics are labeled; estimated costs labeled "est."; measured
+  latencies come only from recorded runs.
+
+## 12. Testing strategy (summary — see TASKS.md for per-milestone criteria)
+
+- **Vitest unit:** scoring, thresholds, schema validation, normalization, dedupe, permissions,
+  approval state machine, availability/overlap, HMAC/replay, SSRF guard, redaction.
+- **Vitest integration:** against a local Supabase (Docker) or a dedicated test project:
+  RLS cross-workspace denial, RPC transactions, webhook duplicate delivery, adapters with mocked HTTP.
+- **Playwright E2E:** the 12-step demo journey + negative cases, at 1440×900, 1920×1080,
+  768×1024, 390×844, light and dark.
+- CI (GitHub Actions): lint, typecheck, unit, build; integration/E2E jobs gated on Supabase availability.
+
+## 13. Deployment topology
+
+- Next.js → Vercel; Supabase → managed project; n8n → separate persistent host (Docker on a
+  VM / n8n Cloud) — a Vercel deployment cannot reach n8n on localhost. With no n8n host, the
+  app runs on the `inline` driver.
+- Nothing is deployed, purchased, or connected to production without explicit approval.
+- n8n is under the Sustainable Use License: fine for this portfolio/internal use; review
+  licensing before any commercial offering.
+
+---
+
+## 14. Decision log
+
+| # | Date | Decision | Why |
+|---|---|---|---|
+| D1 | 2026-12-14 | n8n workflows delivered as importable JSON (no n8n MCP connected) | Spec fallback; revisit if MCP is connected |
+| D2 | 2026-12-14 | Dual orchestration driver (n8n / inline) behind one interface | Demo must work on Vercel without hosting n8n; same audit trail either way |
+| D3 | 2026-12-14 | Demo isolation via Supabase anonymous auth + per-visitor cloned workspace, 24h TTL | Real RLS isolation instead of a shared read-only demo |
+| D4 | 2026-12-14 | Demo workspaces force simulated providers in the registry | Guarantees no live credentials are reachable from demo sessions |
+| D5 | 2026-12-14 | Anthropic as default AI provider; Haiku 5.5 for qualification, Opus 5.5 for research/agent; env-configurable | Spec asks for cheap routine model + stronger research model |
+| D6 | 2026-12-14 | Score total computed in code; model returns category scores + evidence | Explainability; don't trust a model-generated total |
+| D7 | 2026-12-14 | Postgres-backed rate limiting and webhook receipts (no Redis) | Fewer services for an MVP; Supabase already present |
+| D8 | 2026-12-14 | Double-booking prevented by a Postgres exclusion constraint | Correct under concurrency, not just in app code |
+| D9 | 2026-12-14 | Email approval bound to (draft version, content hash, recipient) | Editing invalidates approval by construction |

@@ -1,0 +1,28 @@
+# deps / build
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env (only .env.example is committed)
+.env
+.env.*
+!.env.example
+
+# tests
+playwright-report/
+test-results/
+blob-report/
+
+# supabase / n8n local data
+supabase/.branches/
+supabase/.temp/
+n8n/.data/
+
+# os / editor
+.DS_Store
+*.log
+.vercel
