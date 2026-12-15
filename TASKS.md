@@ -34,13 +34,16 @@ breakdown → draft → approve → simulated send → execution history), then 
 - [x] GitHub Actions CI: format check, lint, typecheck, unit, build, Playwright
 - **Result:** lint ✔ · typecheck ✔ · 12 unit tests ✔ (env schema, client-boundary guard) · build ✔ · E2E smoke ✔ at 1440/1920/768/390. CI file not yet run on GitHub (no remote).
 
-### M2. Design system & brand
+### M2. Design system & brand ✅ (2026-12-14)
 
-- [ ] Semantic tokens (light + dark) in `globals.css`; contrast check script (AA)
-- [ ] Original SVG logo: wordmark, app icon, light/dark, favicon + app icons
-- [ ] Base primitives themed: Button, Input, Select, Badge (status/qualification/simulated), Card, Table, Dialog, Sheet, Tabs, Tooltip, Toast, Skeleton, EmptyState
-- [ ] `/dev/kitchen-sink` page (dev-only) showing all primitives in both themes
-- **Accept:** no raw hex/palette classes outside tokens (lint/grep check); screenshots at 4 viewports reviewed.
+- [x] Semantic tokens (light + dark) in `globals.css`; WCAG AA contrast test over 45 text/UI pairs per theme + theme parity
+- [x] Chart palette `chart-1..5` validated (dataviz validator: lightness band, chroma, CVD ΔE, contrast) for both themes
+- [x] Original SVG logo (faceted navigation arrow + lead trail): wordmark, app icon, light/dark, favicon.ico, icon.svg, apple-icon, `public/brand/*` — generated from one source (`npm run brand:generate`)
+- [x] Primitives themed: Button, Input, Textarea, Select, Checkbox, Switch, Label, Badge (status + `simulated` + dot), Card, Table, Dialog, Sheet, Tabs, Tooltip, Toast (Sonner), Skeleton, Empty, Dropdown, Avatar, Separator
+- [x] Theme system without flash (inline head script, light/dark/system, persisted) + ThemeToggle
+- [x] `/dev/kitchen-sink` (404 in production unless `ENABLE_DEV_PAGES=true`)
+- [x] Token-usage test: no raw hex / palette classes outside `brand-colors.ts`
+- **Result:** 108 unit tests ✔ · screenshots at 1440/1920/768/390 × light/dark reviewed, no horizontal overflow · dialog, menu, toasts, theme persistence checked in browser, no console errors.
 
 ### M3. Database & auth
 

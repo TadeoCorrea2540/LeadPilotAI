@@ -82,6 +82,10 @@ const eslintConfig = defineConfig([
       },
     ]),
   },
+  {
+    files: ["scripts/**"],
+    rules: { "no-console": "off" },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

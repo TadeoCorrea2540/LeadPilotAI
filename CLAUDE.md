@@ -28,6 +28,8 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 - `npm test` (Vitest, Node env; component tests add `// @vitest-environment happy-dom`)
 - `npm run test:e2e` (Playwright, 4 viewports; first run `npm run test:e2e:install`)
 - `npm run check` = lint + typecheck + unit · `npm run format`
+- `npm run screenshots -- /route` = full-page captures at 4 viewports × 2 themes (dev server running)
+- `/dev/kitchen-sink` = design system showcase (dev only; `ENABLE_DEV_PAGES=true` in prod builds)
 - `npx supabase migration new <name>` · `npm run db:types` · `npm run db:reset` (local only)
 
 ## Layering rules (do not break)
@@ -77,8 +79,16 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 
 ## UI rules
 
-- Semantic tokens only (`bg-surface`, `text-fg-muted`, `border-border`, `text-ai` …);
-  no raw hex, no `bg-blue-600`-style palette classes in components.
+- Semantic tokens only (`bg-card`, `bg-muted`, `text-muted-foreground`, `border-border`,
+  `text-ai-strong`, `bg-success-subtle`, `bg-chart-1` …), defined in `src/app/globals.css`.
+  Status tokens: `--x` hue (dots/icons), `--x-strong` text, `--x-subtle` background.
+  No raw hex / palette classes (`bg-blue-600`) — `tests/unit/design-tokens-usage.test.ts` fails;
+  hex only in `src/lib/design/brand-colors.ts`. New tokens: add to both themes (parity + AA test).
+- Chart series use `chart-1..5` in fixed order (validated for color-vision deficiency); status
+  colors are never series colors.
+- Brand: `<Logo />` / `<LogoMark />` from `@/components/brand/logo`; geometry in `brand/mark.ts`;
+  regenerate static icons with `npm run brand:generate`.
+- Theme: own store (`components/theme/use-theme.ts`) + `ThemeScript` in `<head>`; no next-themes.
 - Geist Sans/Mono; `tabular-nums` for numbers; dashboard headings ≤ 24px; radius 6–8px;
   1px borders; shadows sparingly; no emoji icons (Lucide only).
 - Every data view has loading skeleton, empty state, and error state. Every visible control works.

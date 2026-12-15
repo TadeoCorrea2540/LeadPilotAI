@@ -84,6 +84,9 @@ export const serverEnvSchema = z.object({
   // Demo mode
   DEMO_ALLOW_LIVE_AI: bool(false),
   DEMO_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+
+  // Exposes /dev/* pages (design system showcase) in production builds, for visual QA.
+  ENABLE_DEV_PAGES: bool(false),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;

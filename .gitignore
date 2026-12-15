@@ -26,3 +26,5 @@ n8n/.data/
 .DS_Store
 *.log
 .vercel
+screenshots/
+.claude/launch.json

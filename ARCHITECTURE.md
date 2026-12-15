@@ -357,7 +357,7 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 
 ## 10. Frontend & design system
 
-- Tailwind v4 `@theme` tokens in `src/app/globals.css`, semantic names only:
+- Tailwind v4 `@theme` tokens in `src/app/globals.css` (shadcn naming plus status/AI/chart tokens), semantic names only:
   `--color-bg`, `--color-surface`, `--color-surface-muted`, `--color-fg`, `--color-fg-muted`,
   `--color-border`, `--color-accent`, `--color-success`, `--color-warning`, `--color-danger`,
   `--color-ai` (+ `-foreground`/`-subtle` variants), with `.dark` overrides checked for
@@ -416,3 +416,6 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 | D11 | 2026-12-14 | Keep Next 16 `cacheComponents` + `partialPrefetching` (scaffold default)                                     | Static shell + streamed dynamic data suits dashboard pages                                 |
 | D12 | 2026-12-14 | shadcn Radix base (Nova preset), Lucide icons                                                                | Mature, accessible primitives; matches Geist/Lucide choice                                 |
 | D13 | 2026-12-14 | Supabase key names: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`                            | Current Supabase naming; legacy anon/service-role keys fit the same slots. Re-verify in M3 |
+| D14 | 2026-12-14 | Own theme store + inline `<head>` script instead of `next-themes`                                            | Follows Next 16 flash-prevention guide; no React 19 script warnings; ~80 lines             |
+| D15 | 2026-12-14 | Muted text `#5B6B82` instead of spec `#64748B`; dark primary button stays `#2563EB`                          | `#64748B` is 4.34:1 on `--muted` (fails AA); white on `#3B82F6` is 3.68:1                  |
+| D16 | 2026-12-14 | Status colors split into hue / `-strong` (text) / `-subtle` (bg)                                             | Spec hues (e.g. `#10B981`) are below 3:1 as text on white                                  |
