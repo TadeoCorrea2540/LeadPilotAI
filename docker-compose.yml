@@ -1,0 +1,36 @@
+# Local n8n for LeadPilot AI development (ARCHITECTURE.md §8, §13).
+# Usage:  cp n8n/.env.example n8n/.env  &&  docker compose up -d n8n
+# Editor: http://localhost:5678  (bound to localhost only)
+#
+# The Next.js app is NOT containerized here; run it with `npm run dev`.
+# From inside the container, the app is reachable at http://host.docker.internal:3000.
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.11 # pinned; bump deliberately
+    container_name: leadpilot-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    env_file:
+      - path: n8n/.env
+        required: false
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+      TZ: ${GENERIC_TIMEZONE:-UTC}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false" # local http only
+      LEADPILOT_APP_URL: http://host.docker.internal:3000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro # importable definitions (read-only)
+
+volumes:
+  n8n_data:

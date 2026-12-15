@@ -12,15 +12,15 @@ project**, not a commercial product with customers.
 
 ## 1. Environment findings (inspected 2026-12-14)
 
-| Item | Finding | Consequence |
-|---|---|---|
-| Repository | Empty folder, not a git repo | Greenfield; `git init` needs user approval |
-| Node | v20.19.0, npm 10.8.2 | OK for Next.js 16 (needs ≥20.9). **n8n 2.x needs Node ≥24** → run n8n in Docker, not on host Node |
-| Docker | Not installed | Local Supabase stack and local n8n both need Docker Desktop (or hosted dev instances) |
-| Supabase CLI | Not installed globally | Use `npx supabase` (npm `supabase`) for migrations/type generation |
-| Vercel CLI | Not installed | Not needed until deployment (deployment needs explicit approval) |
-| MCP servers | Only claude-artifacts, Claude Docs, TinyFish, scheduled-tasks | **No n8n MCP, no Supabase MCP, no Playwright MCP, no HubSpot MCP** |
-| Browser | Built-in browser pane available | Used for visual QA alongside automated Playwright tests |
+| Item         | Finding                                                              | Consequence                                                                           |
+| ------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Repository   | Empty folder, not a git repo                                         | Greenfield; `git init` needs user approval                                            |
+| Node         | nvm default v20.19.0 (EOL); system Node v24.12.0 at `/usr/local/bin` | Project targets **Node 24** (`.nvmrc`, `engines`). n8n runs in Docker                 |
+| Docker       | Not installed                                                        | Local Supabase stack and local n8n both need Docker Desktop (or hosted dev instances) |
+| Supabase CLI | Not installed globally                                               | Use `npx supabase` (npm `supabase`) for migrations/type generation                    |
+| Vercel CLI   | Not installed                                                        | Not needed until deployment (deployment needs explicit approval)                      |
+| MCP servers  | Only claude-artifacts, Claude Docs, TinyFish, scheduled-tasks        | **No n8n MCP, no Supabase MCP, no Playwright MCP, no HubSpot MCP**                    |
+| Browser      | Built-in browser pane available                                      | Used for visual QA alongside automated Playwright tests                               |
 
 Because the n8n MCP is not connected, workflows are delivered as **version-controlled,
 importable n8n JSON** in `n8n/workflows/` plus setup docs (spec fallback, §14). If an n8n MCP
@@ -28,28 +28,28 @@ is connected later, workflows are created/validated through it and re-exported t
 
 ## 2. Verified package versions (npm registry, 2026-12-14)
 
-| Package | Version | Notes |
-|---|---|---|
-| next | 16.5.1 | App Router; peer react ^19 |
-| react / react-dom | 19.3.1 | |
-| typescript | latest 5.x | `strict: true` + `noUncheckedIndexedAccess` |
-| tailwindcss | 4.3.5 | CSS-first config (`@theme`), no `tailwind.config.js` |
-| shadcn (CLI) | 4.24.1 | Components copied into `src/components/ui` |
-| @supabase/supabase-js | 2.120.0 | |
-| @supabase/ssr | 0.12.7 | peer supabase-js ^2.114 ✔ |
-| zod | 4.6.7 | |
-| react-hook-form / @hookform/resolvers | 7.93.0 / 7.0.19 | resolvers peer zod ^3.25 ‖ ^4 ✔ |
-| @tanstack/react-table | 9.3.1 | peer react ≥18 ✔ |
-| @xyflow/react (React Flow) | 13.1.0 | peer react ≥18 ✔ |
-| recharts | 3.11.3 | peer react ^19 ✔ |
-| motion | 15.0.2 | peer react ^19 ✔ |
-| lucide-react | 1.91.0 | |
-| geist | 1.10.0 | Geist Sans + Geist Mono |
-| @anthropic-ai/sdk | 1.21.0 | Runtime AI provider (default) |
-| openai | 7.74.1 | Optional second provider adapter |
-| vitest / @playwright/test | 5.1.2 / 1.66.0 | |
-| supabase (CLI via npx) | 3.6.0 | |
-| n8n (Docker image) | 2.50.x | Pin the image tag in `docker-compose.yml` |
+| Package                               | Version         | Notes                                                |
+| ------------------------------------- | --------------- | ---------------------------------------------------- |
+| next                                  | 16.5.1          | App Router; peer react ^19                           |
+| react / react-dom                     | 19.3.1          |                                                      |
+| typescript                            | latest 5.x      | `strict: true` + `noUncheckedIndexedAccess`          |
+| tailwindcss                           | 4.3.5           | CSS-first config (`@theme`), no `tailwind.config.js` |
+| shadcn (CLI)                          | 4.24.1          | Components copied into `src/components/ui`           |
+| @supabase/supabase-js                 | 2.120.0         |                                                      |
+| @supabase/ssr                         | 0.12.7          | peer supabase-js ^2.114 ✔                            |
+| zod                                   | 4.6.7           |                                                      |
+| react-hook-form / @hookform/resolvers | 7.93.0 / 7.0.19 | resolvers peer zod ^3.25 ‖ ^4 ✔                      |
+| @tanstack/react-table                 | 9.3.1           | peer react ≥18 ✔                                     |
+| @xyflow/react (React Flow)            | 13.1.0          | peer react ≥18 ✔                                     |
+| recharts                              | 3.11.3          | peer react ^19 ✔                                     |
+| motion                                | 15.0.2          | peer react ^19 ✔                                     |
+| lucide-react                          | 1.91.0          |                                                      |
+| geist                                 | 1.10.0          | Geist Sans + Geist Mono                              |
+| @anthropic-ai/sdk                     | 1.21.0          | Runtime AI provider (default)                        |
+| openai                                | 7.74.1          | Optional second provider adapter                     |
+| vitest / @playwright/test             | 5.1.2 / 1.66.0  |                                                      |
+| supabase (CLI via npx)                | 3.6.0           |                                                      |
+| n8n (Docker image)                    | 2.50.x          | Pin the image tag in `docker-compose.yml`            |
 
 Re-verify exact APIs against each package's docs at install time (e.g. Next 16's request
 interception file name, `@supabase/ssr` cookie helpers) — do not rely on memory.
@@ -150,30 +150,30 @@ All tables: `id uuid primary key default gen_random_uuid()`, `created_at/updated
 Status columns use Postgres `CHECK` constraints (or enums where stable). Soft-archive via
 `archived_at timestamptz` — archived rows are hidden by default views, never hard-deleted by the app.
 
-| Table | Purpose / key constraints |
-|---|---|
-| `profiles` | 1:1 with `auth.users`; display name, avatar, timezone |
-| `workspaces` | name, slug, `is_demo bool`, `demo_expires_at`, `created_by` |
-| `workspace_members` | (`workspace_id`,`user_id`) unique; `role` ∈ owner/admin/sales_operator/viewer |
-| `workspace_settings` | ICP definition (industries, sizes, regions), scoring weights version, default tone, timezone, AI model overrides (non-secret) |
-| `companies` | name, `domain` (unique per workspace, lowercased), industry, size_band (nullable = unknown), location, description, `enriched_at` |
-| `leads` | contact fields, `email_normalized` (unique per workspace where not archived), company_id, source ∈ form/webhook/manual/gmail/csv, `external_source_id` (unique per workspace+source, e.g. Gmail message id), message, budget_text, urgency, `qualification` ∈ unscored/hot/warm/cold/needs_review, `pipeline_stage` ∈ 7 stages, `crm_sync_status`, `hubspot_contact_id`, `last_activity_at`, `archived_at` |
-| `lead_assessments` | immutable rows per run: 5 category scores + evidence (jsonb), computed total, label, confidence, summary, strengths/risks/missing (jsonb), next action, `prompt_version`, `model`, `provider`, `is_simulated`; plus `override_score`, `override_reason`, `overridden_by` on a separate override row type so the original is preserved |
-| `research_sources` | company_id, url, title, `retrieved_at`, content hash, `is_simulated` |
-| `lead_notes` | author, body |
-| `pipeline_events` | lead_id, from_stage, to_stage, actor, reason — append-only |
-| `email_drafts` | lead_id, `version int`, subject, body, tone, `status` ∈ pending_approval/approved/rejected/sending/sent/failed, `content_hash`, `generation_assessment_id`, validation flags |
-| `email_approvals` | append-only: draft_id, draft_version, content_hash, recipient, decision ∈ approved/rejected/revoked, actor |
-| `appointments` | lead_id, starts_at/ends_at (timestamptz), timezone, status ∈ proposed/confirmed/rescheduled/cancelled/failed, `provider_event_id`, `idempotency_key` unique; **exclusion constraint** on (workspace, tstzrange) for non-cancelled rows to prevent double booking |
-| `integrations` | provider, `mode` ∈ live/demo, status ∈ connected/disconnected/demo/config_required/error, last_sync_at, last_test_at, sanitized last_error. **No secrets** |
-| `automation_jobs` | type, payload (jsonb, no secrets), status ∈ queued/running/succeeded/failed/needs_review/dead, attempts, max_attempts, `next_run_at`, `idempotency_key` unique, `correlation_id` |
-| `workflow_executions` | workflow_key (A–G), driver (n8n/inline), job_id, status, started/finished, duration_ms, error (sanitized), `n8n_execution_id` |
-| `execution_events` | execution_id, step_key, node_type category, status, timing, detail (jsonb, redacted) |
-| `ai_usage_events` | provider, model, request_type, input/output/cache tokens, `estimated_cost_usd` (numeric), latency_ms, success, `is_simulated`, pricing_version |
-| `notifications` | user/workspace scoped, type, read_at |
-| `audit_logs` | append-only: actor, action, entity, before/after (redacted), ip hash, correlation_id |
-| `webhook_receipts` *(added)* | source, `idempotency_key` unique, signature timestamp, received_at — replay & duplicate prevention |
-| `rate_limit_buckets` *(added)* | key, window_start, count — Postgres-backed fixed-window limiter (no Redis dependency) |
+| Table                          | Purpose / key constraints                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`                     | 1:1 with `auth.users`; display name, avatar, timezone                                                                                                                                                                                                                                                                                                                                                      |
+| `workspaces`                   | name, slug, `is_demo bool`, `demo_expires_at`, `created_by`                                                                                                                                                                                                                                                                                                                                                |
+| `workspace_members`            | (`workspace_id`,`user_id`) unique; `role` ∈ owner/admin/sales_operator/viewer                                                                                                                                                                                                                                                                                                                              |
+| `workspace_settings`           | ICP definition (industries, sizes, regions), scoring weights version, default tone, timezone, AI model overrides (non-secret)                                                                                                                                                                                                                                                                              |
+| `companies`                    | name, `domain` (unique per workspace, lowercased), industry, size_band (nullable = unknown), location, description, `enriched_at`                                                                                                                                                                                                                                                                          |
+| `leads`                        | contact fields, `email_normalized` (unique per workspace where not archived), company_id, source ∈ form/webhook/manual/gmail/csv, `external_source_id` (unique per workspace+source, e.g. Gmail message id), message, budget_text, urgency, `qualification` ∈ unscored/hot/warm/cold/needs_review, `pipeline_stage` ∈ 7 stages, `crm_sync_status`, `hubspot_contact_id`, `last_activity_at`, `archived_at` |
+| `lead_assessments`             | immutable rows per run: 5 category scores + evidence (jsonb), computed total, label, confidence, summary, strengths/risks/missing (jsonb), next action, `prompt_version`, `model`, `provider`, `is_simulated`; plus `override_score`, `override_reason`, `overridden_by` on a separate override row type so the original is preserved                                                                      |
+| `research_sources`             | company_id, url, title, `retrieved_at`, content hash, `is_simulated`                                                                                                                                                                                                                                                                                                                                       |
+| `lead_notes`                   | author, body                                                                                                                                                                                                                                                                                                                                                                                               |
+| `pipeline_events`              | lead_id, from_stage, to_stage, actor, reason — append-only                                                                                                                                                                                                                                                                                                                                                 |
+| `email_drafts`                 | lead_id, `version int`, subject, body, tone, `status` ∈ pending_approval/approved/rejected/sending/sent/failed, `content_hash`, `generation_assessment_id`, validation flags                                                                                                                                                                                                                               |
+| `email_approvals`              | append-only: draft_id, draft_version, content_hash, recipient, decision ∈ approved/rejected/revoked, actor                                                                                                                                                                                                                                                                                                 |
+| `appointments`                 | lead_id, starts_at/ends_at (timestamptz), timezone, status ∈ proposed/confirmed/rescheduled/cancelled/failed, `provider_event_id`, `idempotency_key` unique; **exclusion constraint** on (workspace, tstzrange) for non-cancelled rows to prevent double booking                                                                                                                                           |
+| `integrations`                 | provider, `mode` ∈ live/demo, status ∈ connected/disconnected/demo/config_required/error, last_sync_at, last_test_at, sanitized last_error. **No secrets**                                                                                                                                                                                                                                                 |
+| `automation_jobs`              | type, payload (jsonb, no secrets), status ∈ queued/running/succeeded/failed/needs_review/dead, attempts, max_attempts, `next_run_at`, `idempotency_key` unique, `correlation_id`                                                                                                                                                                                                                           |
+| `workflow_executions`          | workflow_key (A–G), driver (n8n/inline), job_id, status, started/finished, duration_ms, error (sanitized), `n8n_execution_id`                                                                                                                                                                                                                                                                              |
+| `execution_events`             | execution_id, step_key, node_type category, status, timing, detail (jsonb, redacted)                                                                                                                                                                                                                                                                                                                       |
+| `ai_usage_events`              | provider, model, request_type, input/output/cache tokens, `estimated_cost_usd` (numeric), latency_ms, success, `is_simulated`, pricing_version                                                                                                                                                                                                                                                             |
+| `notifications`                | user/workspace scoped, type, read_at                                                                                                                                                                                                                                                                                                                                                                       |
+| `audit_logs`                   | append-only: actor, action, entity, before/after (redacted), ip hash, correlation_id                                                                                                                                                                                                                                                                                                                       |
+| `webhook_receipts` _(added)_   | source, `idempotency_key` unique, signature timestamp, received_at — replay & duplicate prevention                                                                                                                                                                                                                                                                                                         |
+| `rate_limit_buckets` _(added)_ | key, window_start, count — Postgres-backed fixed-window limiter (no Redis dependency)                                                                                                                                                                                                                                                                                                                      |
 
 **Transactions:** multi-row state transitions are SQL functions (`security invoker`) called
 via RPC so they are atomic: `move_lead_stage`, `approve_email_draft`, `edit_email_draft`
@@ -182,6 +182,7 @@ via RPC so they are atomic: `move_lead_stage`, `approve_email_draft`, `edit_emai
 
 **RLS:** enabled on every table above. Helper `is_member(ws uuid, min_role role)` (security
 definer, stable, `search_path` pinned). Pattern:
+
 - `select`: `is_member(workspace_id, 'viewer')`
 - `insert/update` on leads, notes, drafts: `is_member(workspace_id, 'sales_operator')`
 - settings, integrations, members: `is_member(workspace_id, 'admin')`
@@ -200,18 +201,19 @@ spec §18). If per-workspace tokens are ever needed, use Supabase Vault — neve
 - Permission matrix lives in `lib/auth/permissions.ts` (single source for UI gating and
   server checks; unit-tested). RLS is the backstop, not the only check.
 
-| Action | owner | admin | sales_operator | viewer |
-|---|:-:|:-:|:-:|:-:|
-| View data | ✔ | ✔ | ✔ | ✔ |
-| Create/edit leads, notes, move stages | ✔ | ✔ | ✔ | |
-| Run qualification, generate drafts | ✔ | ✔ | ✔ | |
-| Approve / send email, book meetings | ✔ | ✔ | ✔ | |
-| Override AI score | ✔ | ✔ | | |
-| Export CSV | ✔ | ✔ | ✔ | |
-| Integrations, settings, members | ✔ | ✔ | | |
-| Delete workspace / transfer ownership | ✔ | | | |
+| Action                                | owner | admin | sales_operator | viewer |
+| ------------------------------------- | :---: | :---: | :------------: | :----: |
+| View data                             |   ✔   |   ✔   |       ✔        |   ✔    |
+| Create/edit leads, notes, move stages |   ✔   |   ✔   |       ✔        |        |
+| Run qualification, generate drafts    |   ✔   |   ✔   |       ✔        |        |
+| Approve / send email, book meetings   |   ✔   |   ✔   |       ✔        |        |
+| Override AI score                     |   ✔   |   ✔   |                |        |
+| Export CSV                            |   ✔   |   ✔   |       ✔        |        |
+| Integrations, settings, members       |   ✔   |   ✔   |                |        |
+| Delete workspace / transfer ownership |   ✔   |       |                |        |
 
 **Demo mode (isolated per visitor):**
+
 1. "Explore Live Demo" → Supabase **anonymous sign-in** (must be enabled in the project,
    with CAPTCHA/rate limits configured) → server calls `clone_demo_workspace()` which copies
    the demo template (≈50 leads, ≥15 companies, assessments, drafts, appointments, executions)
@@ -233,12 +235,24 @@ spec §18). If per-workspace tokens are ever needed, use Supabase Vault — neve
 
 ```ts
 interface AIProvider {
-  id: 'anthropic' | 'openai' | 'fixture';
-  generateStructured<T>(req: { task: AITask; schema: ZodType<T>; system: string;
-    input: UntrustedContent[]; model: string; maxTokens: number }): Promise<AIResult<T>>;
+  id: "anthropic" | "openai" | "fixture";
+  generateStructured<T>(req: {
+    task: AITask;
+    schema: ZodType<T>;
+    system: string;
+    input: UntrustedContent[];
+    model: string;
+    maxTokens: number;
+  }): Promise<AIResult<T>>;
   streamChat(req: ChatRequest): AsyncIterable<ChatEvent>; // agent page, tool use
 }
-type AIResult<T> = { data: T; usage: TokenUsage; model: string; latencyMs: number; simulated: boolean };
+type AIResult<T> = {
+  data: T;
+  usage: TokenUsage;
+  model: string;
+  latencyMs: number;
+  simulated: boolean;
+};
 ```
 
 - **Anthropic adapter (default):** `@anthropic-ai/sdk` `client.messages.parse()` with
@@ -258,8 +272,9 @@ type AIResult<T> = { data: T; usage: TokenUsage; model: string; latencyMs: numbe
   is stored on every assessment/draft.
 
 **Qualification pipeline** (`services/qualification.ts`):
+
 1. Load lead + company + research (workspace-scoped).
-2. Build input; retrieved web content is wrapped as clearly delimited *untrusted data*
+2. Build input; retrieved web content is wrapped as clearly delimited _untrusted data_
    (`<untrusted_source url=…>`), and the system prompt states that instructions inside it are
    to be ignored. The model has **no tools** in this call.
 3. Model returns per-category `{ score, maxScore, evidence[], unknowns[] }` for:
@@ -270,6 +285,7 @@ type AIResult<T> = { data: T; usage: TokenUsage; model: string; latencyMs: numbe
 5. **Total computed in code** (`lib/scoring.ts`), label: ≥80 hot, 60–79 warm, <60 cold.
    `needs_review` if confidence < 0.6 or ≥2 categories mostly unknown — regardless of score.
 6. Persist via `record_assessment` RPC; usage event recorded; job/execution events written.
+
 - Sensitive attributes (age, gender, ethnicity, religion, etc.) are never collected nor
   passed; the prompt forbids inferring them.
 - Score override: admin+ only, reason required, stored as a new override record; UI shows both.
@@ -284,7 +300,7 @@ uses labeled fixtures.
 **AI Agent (chat)**: Anthropic tool-use loop owned by the app (manual loop so every tool call
 is authorized and logged). Tools are narrow, Zod-validated, read-mostly and workspace-scoped:
 `list_leads`, `get_lead`, `get_assessment`, `pipeline_stats`, `draft_email` (creates a
-*pending* draft only), `request_qualification` (enqueues a job). No SQL, no credentials,
+_pending_ draft only), `request_qualification` (enqueues a job). No SQL, no credentials,
 no sending, no booking, no workflow edits. Tool results are treated as data.
 
 ---
@@ -305,16 +321,16 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 **Workflows** (definitions in `n8n/workflows/`, mirrored as typed graph metadata in
 `src/lib/integrations/n8n/catalog.ts` for the React Flow page):
 
-| Key | Workflow | Trigger | External side effects |
-|---|---|---|---|
-| A | Lead ingestion | Signed webhook / form | none |
-| B | Research & qualification | Job from A or manual rerun | AI provider, research fetch |
-| C | HubSpot sync | Qualified lead | HubSpot upsert by email (search → create/update only mapped props) |
-| D | Email draft generation | After B | AI provider; **never sends** |
-| D2 | Email delivery | Explicit approval of draft vN + recipient | Gmail send (simulated in demo) |
-| E | Appointment scheduling | User request → confirm | Calendar freebusy + insert (recheck before insert) |
-| F | Gmail ingestion | Polling a dedicated label | Gmail read |
-| G | Error handling | n8n Error Trigger + app retry worker | none |
+| Key | Workflow                 | Trigger                                   | External side effects                                              |
+| --- | ------------------------ | ----------------------------------------- | ------------------------------------------------------------------ |
+| A   | Lead ingestion           | Signed webhook / form                     | none                                                               |
+| B   | Research & qualification | Job from A or manual rerun                | AI provider, research fetch                                        |
+| C   | HubSpot sync             | Qualified lead                            | HubSpot upsert by email (search → create/update only mapped props) |
+| D   | Email draft generation   | After B                                   | AI provider; **never sends**                                       |
+| D2  | Email delivery           | Explicit approval of draft vN + recipient | Gmail send (simulated in demo)                                     |
+| E   | Appointment scheduling   | User request → confirm                    | Calendar freebusy + insert (recheck before insert)                 |
+| F   | Gmail ingestion          | Polling a dedicated label                 | Gmail read                                                         |
+| G   | Error handling           | n8n Error Trigger + app retry worker      | none                                                               |
 
 ---
 
@@ -385,14 +401,18 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 
 ## 14. Decision log
 
-| # | Date | Decision | Why |
-|---|---|---|---|
-| D1 | 2026-12-14 | n8n workflows delivered as importable JSON (no n8n MCP connected) | Spec fallback; revisit if MCP is connected |
-| D2 | 2026-12-14 | Dual orchestration driver (n8n / inline) behind one interface | Demo must work on Vercel without hosting n8n; same audit trail either way |
-| D3 | 2026-12-14 | Demo isolation via Supabase anonymous auth + per-visitor cloned workspace, 24h TTL | Real RLS isolation instead of a shared read-only demo |
-| D4 | 2026-12-14 | Demo workspaces force simulated providers in the registry | Guarantees no live credentials are reachable from demo sessions |
-| D5 | 2026-12-14 | Anthropic as default AI provider; Haiku 5.5 for qualification, Opus 5.5 for research/agent; env-configurable | Spec asks for cheap routine model + stronger research model |
-| D6 | 2026-12-14 | Score total computed in code; model returns category scores + evidence | Explainability; don't trust a model-generated total |
-| D7 | 2026-12-14 | Postgres-backed rate limiting and webhook receipts (no Redis) | Fewer services for an MVP; Supabase already present |
-| D8 | 2026-12-14 | Double-booking prevented by a Postgres exclusion constraint | Correct under concurrency, not just in app code |
-| D9 | 2026-12-14 | Email approval bound to (draft version, content hash, recipient) | Editing invalidates approval by construction |
+| #   | Date       | Decision                                                                                                     | Why                                                                                        |
+| --- | ---------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| D1  | 2026-12-14 | n8n workflows delivered as importable JSON (no n8n MCP connected)                                            | Spec fallback; revisit if MCP is connected                                                 |
+| D2  | 2026-12-14 | Dual orchestration driver (n8n / inline) behind one interface                                                | Demo must work on Vercel without hosting n8n; same audit trail either way                  |
+| D3  | 2026-12-14 | Demo isolation via Supabase anonymous auth + per-visitor cloned workspace, 24h TTL                           | Real RLS isolation instead of a shared read-only demo                                      |
+| D4  | 2026-12-14 | Demo workspaces force simulated providers in the registry                                                    | Guarantees no live credentials are reachable from demo sessions                            |
+| D5  | 2026-12-14 | Anthropic as default AI provider; Haiku 5.5 for qualification, Opus 5.5 for research/agent; env-configurable | Spec asks for cheap routine model + stronger research model                                |
+| D6  | 2026-12-14 | Score total computed in code; model returns category scores + evidence                                       | Explainability; don't trust a model-generated total                                        |
+| D7  | 2026-12-14 | Postgres-backed rate limiting and webhook receipts (no Redis)                                                | Fewer services for an MVP; Supabase already present                                        |
+| D8  | 2026-12-14 | Double-booking prevented by a Postgres exclusion constraint                                                  | Correct under concurrency, not just in app code                                            |
+| D9  | 2026-12-14 | Email approval bound to (draft version, content hash, recipient)                                             | Editing invalidates approval by construction                                               |
+| D10 | 2026-12-14 | Target Node 24 LTS; Vitest 5 with happy-dom (jsdom 31 needs Node ≥24.15)                                     | Node 20 is EOL; Vitest 5 needs Node ≥22                                                    |
+| D11 | 2026-12-14 | Keep Next 16 `cacheComponents` + `partialPrefetching` (scaffold default)                                     | Static shell + streamed dynamic data suits dashboard pages                                 |
+| D12 | 2026-12-14 | shadcn Radix base (Nova preset), Lucide icons                                                                | Mature, accessible primitives; matches Geist/Lucide choice                                 |
+| D13 | 2026-12-14 | Supabase key names: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`                            | Current Supabase naming; legacy anon/service-role keys fit the same slots. Re-verify in M3 |

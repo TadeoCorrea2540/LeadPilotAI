@@ -4,17 +4,34 @@ Portfolio-grade AI sales-ops SaaS. Read **ARCHITECTURE.md** (design + decision l
 **TASKS.md** (milestones, current status) before working. Update both as you go.
 
 ## Stack
+
 Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind v4 (`@theme` tokens) ·
 shadcn/ui · Supabase (Postgres, Auth, RLS) · Zod 4 · TanStack Table · React Flow
 (`@xyflow/react`) · Recharts · Motion · Vitest · Playwright · n8n (Docker) · Anthropic SDK.
-Node 20.19 on host; n8n runs in Docker (needs Node 24).
+Node **24** (`.nvmrc`; Node 20 is EOL). On this Mac, Node 24 is at `/usr/local/bin/node` — the nvm
+default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PATH`. n8n runs in Docker.
+
+@AGENTS.md
+
+## Next.js 16 notes (read `node_modules/next/dist/docs/` before using an API)
+
+- `cacheComponents` + `partialPrefetching` are on: data fetching is dynamic by default, opt into
+  caching with `"use cache"`; wrap request-time data (`cookies()`, `headers()`) in `<Suspense>`.
+- No `export const runtime` in routes (Cache Components requires the Node runtime).
+- Request interception lives in `src/proxy.ts` (see `api-reference/file-conventions/proxy.md`).
+- Auth patterns: `guides/authentication-with-cache-components.md`.
+- shadcn uses the Radix base, Nova preset; `cn()` comes from the `cn` package via `@/lib/utils`.
 
 ## Commands
+
 - `npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck`
-- `npm test` (Vitest) · `npm run test:e2e` (Playwright)
+- `npm test` (Vitest, Node env; component tests add `// @vitest-environment happy-dom`)
+- `npm run test:e2e` (Playwright, 4 viewports; first run `npm run test:e2e:install`)
+- `npm run check` = lint + typecheck + unit · `npm run format`
 - `npx supabase migration new <name>` · `npm run db:types` · `npm run db:reset` (local only)
 
 ## Layering rules (do not break)
+
 - `components` → `features` → server actions / route handlers → `services` → `repositories` / `lib/*`.
 - Components never import repositories, provider adapters, or `lib/supabase/admin`.
 - Every service takes a `Ctx` from `requireMember(minRole)`; **never** accept `workspace_id`
@@ -25,6 +42,7 @@ Node 20.19 on host; n8n runs in Docker (needs Node 24).
   implementations chosen by the provider registry. Demo workspaces always get `simulated`.
 
 ## Data rules
+
 - UUID PKs, `workspace_id` on every tenant table, timestamptz UTC, `CHECK`ed status values,
   `archived_at` for soft archive. RLS on every exposed table — add policies in the same migration.
 - Append-only tables (`audit_logs`, `pipeline_events`, `email_approvals`, `lead_assessments`)
@@ -33,6 +51,7 @@ Node 20.19 on host; n8n runs in Docker (needs Node 24).
 - No secrets in tables. Never log secrets; use `logger` (auto-redacts).
 
 ## AI rules
+
 - Structured outputs validated with Zod; check `stop_reason` before reading content.
 - **The app computes the score total** from category scores; the model never decides the final number.
 - Unknown stays unknown — no inventing size, revenue, budget, authority.
@@ -42,12 +61,14 @@ Node 20.19 on host; n8n runs in Docker (needs Node 24).
 - Model IDs come from env (`AI_MODEL_QUALIFY`, `AI_MODEL_RESEARCH`, `AI_MODEL_AGENT`); never hardcode in services.
 
 ## Honesty rules (product)
+
 - Simulated actions and demo data are always visibly labeled. Never show a simulated
   integration as Connected or a simulated send as Sent-for-real.
 - No invented testimonials, client logos, metrics, awards, or compliance claims.
 - Estimated costs are labeled "est."; only measured latencies are shown as measured.
 
 ## Safety rules (development)
+
 - Emails and calendar events are never created without explicit human approval in-app.
   Never auto-retry them on ambiguous failure.
 - Ask the user before: destructive DB ops on non-local DBs, deployments, paid services,
@@ -55,6 +76,7 @@ Node 20.19 on host; n8n runs in Docker (needs Node 24).
 - Never commit `.env*` (except `.env.example`). Never put secrets in `NEXT_PUBLIC_*`.
 
 ## UI rules
+
 - Semantic tokens only (`bg-surface`, `text-fg-muted`, `border-border`, `text-ai` …);
   no raw hex, no `bg-blue-600`-style palette classes in components.
 - Geist Sans/Mono; `tabular-nums` for numbers; dashboard headings ≤ 24px; radius 6–8px;
@@ -64,4 +86,5 @@ Node 20.19 on host; n8n runs in Docker (needs Node 24).
 - Check light + dark and 390/768/1440/1920 widths before calling a page done.
 
 ## Definition of done per milestone
+
 Lint ✔ · typecheck ✔ · tests ✔ · browser-checked · TASKS.md updated · decision logged · commit (if authorized).

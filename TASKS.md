@@ -24,16 +24,18 @@ breakdown → draft → approve → simulated send → execution history), then 
 
 ## Phase 1 — Foundation
 
-### M1. Project scaffold
-- [ ] `git init`, `.gitignore` (env files, `.next`, `n8n/.data`, test artifacts)
-- [ ] Next.js 16 + TS strict + Tailwind v4 + ESLint (incl. import-boundary rules) + Prettier
-- [ ] shadcn init; Geist fonts; Vitest + Playwright configs; `npm run` scripts: dev, build, lint, typecheck, test, test:e2e, db:*
-- [ ] `.env.example` documenting every variable (server vs public), `lib/env.ts` Zod-validated env
-- [ ] `docker-compose.yml` for n8n (pinned image) — documented, not required to run the app
-- [ ] GitHub Actions CI: lint, typecheck, unit, build
-- **Accept:** clean install, `build` passes, CI file valid, no secrets in repo.
+### M1. Project scaffold ✅ (2026-12-14)
+
+- [x] `git init`, `.gitignore` (env files, `.next`, `n8n/.data`, test artifacts)
+- [x] Next.js 16.5 + TS strict (`noUncheckedIndexedAccess`) + Tailwind v4 + ESLint (import-boundary rules, verified with probe files) + Prettier
+- [x] shadcn init (Radix, Nova); Geist fonts; Vitest 5 + Playwright (4 viewports) configs; npm scripts
+- [x] `.env.example` documenting every variable; Zod-validated `lib/env/{schema,server,public}.ts`
+- [x] `docker-compose.yml` for n8n 2.50.11 (localhost-bound) + `n8n/.env.example`
+- [x] GitHub Actions CI: format check, lint, typecheck, unit, build, Playwright
+- **Result:** lint ✔ · typecheck ✔ · 12 unit tests ✔ (env schema, client-boundary guard) · build ✔ · E2E smoke ✔ at 1440/1920/768/390. CI file not yet run on GitHub (no remote).
 
 ### M2. Design system & brand
+
 - [ ] Semantic tokens (light + dark) in `globals.css`; contrast check script (AA)
 - [ ] Original SVG logo: wordmark, app icon, light/dark, favicon + app icons
 - [ ] Base primitives themed: Button, Input, Select, Badge (status/qualification/simulated), Card, Table, Dialog, Sheet, Tabs, Tooltip, Toast, Skeleton, EmptyState
@@ -41,6 +43,7 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Accept:** no raw hex/palette classes outside tokens (lint/grep check); screenshots at 4 viewports reviewed.
 
 ### M3. Database & auth
+
 - [ ] Migrations: all tables in ARCHITECTURE.md §5, constraints, indexes, exclusion constraint, RLS + `is_member()`
 - [ ] RPC functions: `move_lead_stage`, `record_assessment`, `edit_email_draft`, `approve_email_draft`, `book_appointment`, `claim_next_job`, `clone_demo_workspace`
 - [ ] Generated `database.types.ts`
@@ -54,12 +57,14 @@ breakdown → draft → approve → simulated send → execution history), then 
 ## Phase 2 — Vertical slice + frontend
 
 ### M4. Demo entry & app shell
+
 - [ ] `/demo` → anonymous sign-in → `clone_demo_workspace` → redirect to `/app`; demo quotas & IP limit
 - [ ] Shell: sidebar (10 items + docs/theme/profile), mobile nav, top bar (breadcrumbs, search, ⌘K palette, notifications, workspace indicator, account menu)
 - [ ] Demo banner + Reset Demo; expired-demo cleanup route (cron, HMAC)
 - **Accept:** two browsers get two isolated demo workspaces; reset restores only the caller's data.
 
 ### M5. Leads core + AI qualification (the slice)
+
 - [ ] Lead schemas, normalization (email, domain, names), dedupe (email/domain/external id)
 - [ ] Manual create/edit/archive; leads table (TanStack: search, sort, filter, paginate, column visibility, bulk select, CSV export)
 - [ ] Lead detail page (contact, company, score + breakdown, research + sources, next action, notes, timeline, CRM status, emails, meetings)
@@ -69,6 +74,7 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Accept:** in demo, create lead → run qualification → see breakdown with evidence, "Simulated" label, usage row, execution with events. Unit: scoring/thresholds/schema/normalize/dedupe. Invalid AI output → job fails cleanly, lead marked needs_review.
 
 ### M6. Email drafts & approvals
+
 - [ ] Draft generation service (4 tones), fabricated-claim checks (no unsupported numbers/claims vs. inputs)
 - [ ] Email Center tabs (Pending/Approved/Sent/Rejected/Failed), editor, regenerate, lead context panel
 - [ ] Approve/reject/send with binding (version+hash+recipient); edit invalidates approval; immutable audit
@@ -76,22 +82,26 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Accept:** cannot send unapproved or edited-after-approval drafts (unit + integration); demo send is visibly simulated; ambiguous send failure → needs_review, not retried.
 
 ### M7. Workflow visualization
+
 - [ ] Workflow catalog (A–G, D2) as typed graph metadata matching the n8n JSON
 - [ ] React Flow read-only diagrams with category styles; per-node last status
 - [ ] Execution history list, durations, success rate, error details
 - **Accept:** diagrams match `n8n/workflows/*.json` node lists (test); numbers come from stored executions.
 
 ### M8. Dashboard overview
+
 - [ ] KPI cards (6) with period deltas; date filters (7/30/90/custom)
 - [ ] Charts: acquisition over time, qualified vs not, sources, funnel, score distribution
 - [ ] Recent leads, AI recommendations, upcoming meetings, workflow activity, pending approvals, integration health
 - **Accept:** every number traceable to a query (analytics unit tests with fixtures); empty/loading/error states.
 
 ### M9. Pipeline
+
 - [ ] Kanban 7 stages, drag + keyboard move, counts & stats, `move_lead_stage` RPC, history in timeline
 - **Accept:** viewer cannot move; stage events auditable; qualification label independent of stage.
 
 ### M10. Landing page
+
 - [ ] Nav, hero (real product preview), problems, capabilities, animated workflow explainer, interface previews, integrations, benefits, FAQ, final CTA, footer, "portfolio project" disclosure
 - **Accept:** no invented testimonials/logos/stats; Lighthouse a11y ≥ 95; 4 viewports reviewed.
 
@@ -100,11 +110,13 @@ breakdown → draft → approve → simulated send → execution history), then 
 ## Phase 3 — AI depth
 
 ### M11. Company research
+
 - [ ] SSRF-safe fetch (+ unit tests for private ranges, redirects, size/timeout), robots.txt
 - [ ] Research service; sources with timestamps; untrusted-content wrapping; fixtures in demo
 - **Accept:** SSRF tests pass; prompt-injection fixture page does not alter output schema/actions.
 
 ### M12. AI Agent page
+
 - [ ] Status, runs, processed counts, current tasks, usage & est. cost, findings, review queue
 - [ ] Chat with streamed responses; narrow tools (list/get leads, assessment, stats, draft, request qualification)
 - **Accept:** agent cannot send/book/run SQL; tool calls logged; cross-workspace lookups return nothing.
@@ -114,6 +126,7 @@ breakdown → draft → approve → simulated send → execution history), then 
 ## Phase 4 — Automation & integrations
 
 ### M13. n8n workflows
+
 - [ ] Workflows A, B, C, D, D2, E, F, G as importable JSON (`n8n/workflows/`), fixtures, credentials doc
 - [ ] Signed app→n8n webhooks; `/api/internal/*` callbacks with HMAC + replay + idempotency
 - [ ] n8n orchestrator driver; Docker Compose + import instructions
@@ -121,20 +134,24 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Accept:** JSON imports into n8n 2.x; duplicate webhook delivery creates one lead; bad signature → 401.
 
 ### M14. HubSpot sync
+
 - [ ] Adapter (live: search by email → create/update mapped props; company association) + simulated
 - **Accept:** repeated sync → one contact (mock test); unmapped properties untouched; sanitized errors.
 
 ### M15. Calendar & scheduling
+
 - [ ] Month/week/agenda views; create/reschedule/cancel with confirmation; timezone display
 - [ ] Availability check, recheck before booking, exclusion constraint; Google Calendar adapter + simulated
 - **Accept:** concurrent double-booking rejected (integration); ambiguous create failure → needs_review.
 
 ### M16. Gmail ingestion & CSV import
+
 - [ ] Gmail label polling (live) / simulated inbox; extraction schema; dedupe by message id
 - [ ] CSV import with row-level validation preview
 - **Accept:** re-ingesting the same message is a no-op; invalid CSV rows shown and skipped.
 
 ### M17. Integration center & activity logs
+
 - [ ] Cards for HubSpot, Gmail, GCal, n8n, AI provider with 5 states, test connection, docs links
 - [ ] Activity log page over `audit_logs` + `execution_events`
 - **Accept:** a missing credential shows "Configuration required", never "Connected"; no secret in any response (test).
@@ -144,11 +161,13 @@ breakdown → draft → approve → simulated send → execution history), then 
 ## Phase 5 — Reliability
 
 ### M18. Retries, failure states, rate limits
+
 - [ ] Backoff/jitter, max attempts, dead state, manual safe retry UI; Workflow G
 - [ ] Rate limits on public form, webhooks, demo creation, AI runs
 - **Accept:** transient vs permanent classification tests; non-idempotent actions never auto-retry.
 
 ### M19. Test suite completion
+
 - [ ] Integration tests list from spec §26; E2E 12-step journey + negative scenarios, 4 viewports
 - **Accept:** all critical tests green in CI (integration/E2E where Supabase is available).
 
@@ -157,17 +176,23 @@ breakdown → draft → approve → simulated send → execution history), then 
 ## Phase 6 — Polish & delivery
 
 ### M20. Visual QA & accessibility
+
 - [ ] Screenshot every major page at 1440×900, 1920×1080, 768×1024, 390×844, light/dark; fix issues
 - [ ] Keyboard nav, focus, contrast, reduced motion, no horizontal overflow
+
 ### M21. Performance & deployment prep
+
 - [ ] Bundle review, RSC boundaries, image optimization; CSP headers
 - [ ] docs/deployment.md (Vercel, Supabase, n8n hosting, env, migrations, seed, checklist)
+
 ### M22. Portfolio materials
+
 - [ ] Screenshots, architecture + workflow diagrams, public README, 90-second demo script, Upwork case study (self-initiated, no invented outcomes)
 
 ---
 
 ## Open questions / external setup the user must do
+
 - Supabase: install Docker Desktop for local stack, **or** create a free hosted dev project (user creates account; keys go in `.env.local`, never in chat)
 - Enable anonymous sign-ins in Supabase Auth for the demo
 - Anthropic API key (optional — fixtures work without it)

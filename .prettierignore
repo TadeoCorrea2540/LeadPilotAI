@@ -1,0 +1,8 @@
+.next
+node_modules
+coverage
+playwright-report
+test-results
+package-lock.json
+src/types/database.types.ts
+n8n/workflows/*.json
