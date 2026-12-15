@@ -30,7 +30,10 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 - `npm run check` = lint + typecheck + unit · `npm run format`
 - `npm run screenshots -- /route` = full-page captures at 4 viewports × 2 themes (dev server running)
 - `/dev/kitchen-sink` = design system showcase (dev only; `ENABLE_DEV_PAGES=true` in prod builds)
-- `npx supabase migration new <name>` · `npm run db:types` · `npm run db:reset` (local only)
+- Database (Docker): `npm run db:start` → `npm run db:env` (writes local keys to `.env.local`) ·
+  `npm run db:reset` (migrations + seed, local only) · `npm run db:types` after schema changes ·
+  `npm run db:seed:generate` after editing `scripts/generate-demo-seed.mts` (never hand-edit `seed.sql`)
+- `npx supabase migration new <name>` · `npm run test:integration` (RLS/RPC tests against local DB)
 
 ## Layering rules (do not break)
 
@@ -40,6 +43,12 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
   from request bodies/params without a membership check.
 - Service-role client only in `api/internal`, `api/webhooks`, cron, demo provisioning.
 - Multi-row state changes go through SQL RPC functions (transactions), not sequential client calls.
+- New SQL functions: `set search_path = ''`, then `revoke execute … from public, anon, authenticated`
+  and grant only the role that needs it (default privileges already revoke). SECURITY DEFINER only
+  when the caller must not be able to do the write directly; check `is_member()` inside.
+- Child tables reference parents with composite `(workspace_id, id)` FKs (no cross-tenant links).
+- Server code reads the session through `@/lib/auth/session` (`getSessionUser`, `requireMember`);
+  the active workspace cookie is trusted only after matching a membership row.
 - External services only through `lib/integrations/<provider>` adapters with `live` + `simulated`
   implementations chosen by the provider registry. Demo workspaces always get `simulated`.
 

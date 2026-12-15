@@ -1,0 +1,136 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { publicEnv } from "@/lib/env/public";
+import { safeNextPath } from "@/lib/auth/redirects";
+import {
+  fieldErrorsOf,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  signInSchema,
+  signUpSchema,
+  type FormState,
+} from "@/lib/validation/auth";
+import { logger } from "@/lib/logger";
+
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+function confirmUrl(next: string): string {
+  return `${publicEnv.NEXT_PUBLIC_SITE_URL}/auth/confirm?next=${encodeURIComponent(next)}`;
+}
+
+export async function signInAction(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = signInSchema.safeParse(Object.fromEntries(formData));
+  const email = String(formData.get("email") ?? "");
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values: { email } };
+  }
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) {
+    // Same message for unknown email and wrong password (no account enumeration).
+    const message =
+      error.code === "email_not_confirmed"
+        ? "Confirm your email address first — check your inbox for the link."
+        : error.status === 429
+          ? "Too many attempts. Wait a minute and try again."
+          : "Email or password is incorrect.";
+    return { status: "error", message, values: { email } };
+  }
+  redirect(safeNextPath(String(formData.get("next") ?? "")));
+}
+
+export async function signUpAction(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = signUpSchema.safeParse(Object.fromEntries(formData));
+  const values = {
+    email: String(formData.get("email") ?? ""),
+    displayName: String(formData.get("displayName") ?? ""),
+  };
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: {
+      data: { display_name: parsed.data.displayName },
+      emailRedirectTo: confirmUrl("/onboarding"),
+    },
+  });
+  if (error) {
+    if (error.code === "weak_password") {
+      return { status: "error", fieldErrors: { password: [error.message] }, values };
+    }
+    if (error.code === "user_already_exists" || error.code === "email_exists") {
+      return {
+        status: "error",
+        message: "An account with this email may already exist. Try signing in instead.",
+        values,
+      };
+    }
+    logger.warn("auth.sign_up_failed", { code: error.code, status: error.status });
+    return { status: "error", message: GENERIC_ERROR, values };
+  }
+  if (data.session) redirect("/onboarding");
+  return {
+    status: "success",
+    message: `We sent a confirmation link to ${parsed.data.email}. Open it to finish creating your account.`,
+  };
+}
+
+export async function forgotPasswordAction(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = forgotPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return {
+      status: "error",
+      fieldErrors: fieldErrorsOf(parsed.error),
+      values: { email: String(formData.get("email") ?? "") },
+    };
+  }
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: confirmUrl("/reset-password"),
+  });
+  if (error && error.status === 429) {
+    return { status: "error", message: "Too many requests. Wait a minute and try again." };
+  }
+  if (error) logger.warn("auth.reset_request_failed", { code: error.code, status: error.status });
+  // Same answer whether or not the account exists.
+  return {
+    status: "success",
+    message: "If an account exists for that email, a reset link is on its way.",
+  };
+}
+
+export async function resetPasswordAction(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error) };
+  const supabase = await createSupabaseServerClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) {
+    return { status: "error", message: "Your reset link has expired. Request a new one." };
+  }
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    if (error.code === "same_password") {
+      return {
+        status: "error",
+        fieldErrors: { password: ["Choose a password you haven't used before."] },
+      };
+    }
+    if (error.code === "weak_password") {
+      return { status: "error", fieldErrors: { password: [error.message] } };
+    }
+    logger.warn("auth.password_update_failed", { code: error.code, status: error.status });
+    return { status: "error", message: GENERIC_ERROR };
+  }
+  redirect("/app");
+}
+
+export async function signOutAction(): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signOut();
+  redirect("/sign-in");
+}

@@ -16,7 +16,7 @@ breakdown → draft → approve → simulated send → execution history), then 
 - [x] Inspect environment, MCP connections, tool versions (ARCHITECTURE.md §1–2)
 - [x] ARCHITECTURE.md, TASKS.md, CLAUDE.md
 - [x] User decisions (2026-12-14):
-  - Database: **local Supabase + local n8n via Docker Desktop** (user installs Docker; M3 blocked until then)
+  - Database: **local Supabase + local n8n via Docker Desktop** (Docker Desktop installed 2026-12-15)
   - Git: **init + one local commit per verified milestone; never push** without asking
   - AI: **fixture provider for now**; Anthropic key added to `.env.local` later by the user
 
@@ -45,15 +45,16 @@ breakdown → draft → approve → simulated send → execution history), then 
 - [x] Token-usage test: no raw hex / palette classes outside `brand-colors.ts`
 - **Result:** 108 unit tests ✔ · screenshots at 1440/1920/768/390 × light/dark reviewed, no horizontal overflow · dialog, menu, toasts, theme persistence checked in browser, no console errors.
 
-### M3. Database & auth
+### M3. Database & auth ✅ (2026-12-15)
 
-- [ ] Migrations: all tables in ARCHITECTURE.md §5, constraints, indexes, exclusion constraint, RLS + `is_member()`
-- [ ] RPC functions: `move_lead_stage`, `record_assessment`, `edit_email_draft`, `approve_email_draft`, `book_appointment`, `claim_next_job`, `clone_demo_workspace`
-- [ ] Generated `database.types.ts`
-- [ ] Supabase SSR auth: sign up, sign in, reset password, sign out, callback; route protection; `requireMember()` + permission matrix
-- [ ] Workspace creation on first sign-in; membership roles
-- [ ] Seed: demo template (≈50 leads, ≥15 fictional companies, assessments, drafts, appointments, executions, AI usage) — all clearly fictional
-- **Accept:** RLS integration test — user in WS-A cannot select/update/export WS-B rows (all tables); viewer cannot write; permission matrix unit tests pass.
+- [x] Migrations (4): tenancy, CRM, operations, RPC — all §5 tables, CHECK constraints, composite `(workspace_id, id)` FKs, partial unique indexes, appointment exclusion constraint, RLS on every table + `is_member()`
+- [x] RPC functions: `create_workspace`, `move_lead_stage`, `record_assessment`, `override_assessment`, `edit_email_draft`, `approve_email_draft`, `reject_email_draft`, `book_appointment`, `claim_next_job`, `hit_rate_limit`, `clone_demo_workspace`, `purge_expired_demo_workspaces`; explicit per-role grants, anon has no table access
+- [x] Generated `src/types/database.types.ts` (`npm run db:types`)
+- [x] Supabase SSR auth: sign up, sign in, forgot/reset password, sign out, `/auth/confirm` (PKCE + token hash); `src/proxy.ts` session refresh + `/app` guard; open-redirect-safe `next`
+- [x] `requireMember()` + `Ctx` + permission matrix (`lib/auth/permissions.ts`); onboarding creates the workspace (owner) on first sign-in
+- [x] Seed: demo template — 50 leads, 18 fictional companies (`.example`), 45 assessments (1 override), 37 drafts, 12 appointments, 159 executions, AI usage; all simulated, generated deterministically
+- [x] Redacting `logger`; DB error → app error mapping
+- **Result:** 161 unit tests ✔ · 73 integration tests ✔ (every tenant table checked for cross-workspace read; writes, RPCs, FK forgery, roles, append-only, service-only functions; demo isolation + reset) — verified to fail when RLS is disabled · 40 E2E ✔ (sign-up → onboarding → app → sign-out at 4 viewports) · browser-checked sign-up, validation, wrong password, reset via Mailpit link, redirects; light/dark at 390–1920.
 
 ---
 
