@@ -13,11 +13,11 @@ export type DbClient = SupabaseClient<Database>;
  * one for every request; never share it across requests.
  */
 export async function createSupabaseServerClient(): Promise<DbClient> {
-  const { url, key } = requireSupabaseConfig();
+  // Read request data first: during prerendering this suspends, so nothing
+  // below (config checks, token expiry checks against the clock) runs at build time.
   const cookieStore = await cookies();
-  // Session checks compare token expiry with the current time. Under Cache
-  // Components that must happen at request time, not during (runtime) prerender.
   await io();
+  const { url, key } = requireSupabaseConfig();
   return createServerClient<Database>(url, key, {
     cookies: {
       getAll: () => cookieStore.getAll(),
