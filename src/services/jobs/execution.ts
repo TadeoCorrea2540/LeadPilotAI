@@ -1,0 +1,139 @@
+import "server-only";
+import type { Json } from "@/types/database.types";
+import { logger } from "@/lib/logger";
+import type { DbClient } from "@/lib/supabase/server";
+
+export type WorkflowKey =
+  | "lead_ingestion"
+  | "research_qualification"
+  | "crm_sync"
+  | "email_generation"
+  | "appointment_scheduling"
+  | "gmail_ingestion"
+  | "error_recovery";
+
+export type StepType =
+  | "trigger"
+  | "validation"
+  | "ai"
+  | "integration"
+  | "database"
+  | "decision"
+  | "notification"
+  | "wait";
+
+export type ExecutionStatus = "succeeded" | "failed" | "needs_review" | "cancelled";
+
+/**
+ * Records a workflow execution and its ordered steps (execution_events). Each
+ * step is timed here; a failing step is recorded as failed and rethrown.
+ */
+export class ExecutionRecorder {
+  private sequence = 0;
+  private readonly startedAt = performance.now();
+
+  private constructor(
+    private readonly db: DbClient,
+    private readonly workspaceId: string,
+    readonly id: string,
+  ) {}
+
+  static async start(
+    db: DbClient,
+    init: {
+      workspaceId: string;
+      workflowKey: WorkflowKey;
+      trigger: "webhook" | "manual" | "schedule" | "system" | "retry";
+      jobId?: string;
+      leadId?: string | null;
+      correlationId?: string;
+      isSimulated: boolean;
+    },
+  ): Promise<ExecutionRecorder> {
+    const { data, error } = await db
+      .from("workflow_executions")
+      .insert({
+        workspace_id: init.workspaceId,
+        workflow_key: init.workflowKey,
+        driver: "inline",
+        trigger: init.trigger,
+        status: "running",
+        job_id: init.jobId ?? null,
+        lead_id: init.leadId ?? null,
+        correlation_id: init.correlationId ?? null,
+        is_simulated: init.isSimulated,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    return new ExecutionRecorder(db, init.workspaceId, data.id);
+  }
+
+  private async event(
+    stepKey: string,
+    stepType: StepType,
+    status: "succeeded" | "failed" | "skipped",
+    startedAt: Date,
+    durationMs: number | null,
+    detail: Record<string, unknown>,
+  ) {
+    const { error } = await this.db.from("execution_events").insert({
+      workspace_id: this.workspaceId,
+      execution_id: this.id,
+      sequence: this.sequence++,
+      step_key: stepKey,
+      step_type: stepType,
+      status,
+      started_at: startedAt.toISOString(),
+      duration_ms: durationMs,
+      detail: detail as { [key: string]: Json },
+    });
+    if (error) logger.error("execution_event.insert_failed", { code: error.code, stepKey });
+  }
+
+  /** Runs one step. `detail` collects non-secret facts shown in the execution timeline. */
+  async step<T>(
+    stepKey: string,
+    stepType: StepType,
+    fn: (detail: Record<string, unknown>) => Promise<T> | T,
+  ): Promise<T> {
+    const detail: Record<string, unknown> = {};
+    const startedAt = new Date();
+    const t0 = performance.now();
+    try {
+      const result = await fn(detail);
+      await this.event(
+        stepKey,
+        stepType,
+        "succeeded",
+        startedAt,
+        Math.round(performance.now() - t0),
+        detail,
+      );
+      return result;
+    } catch (error) {
+      await this.event(stepKey, stepType, "failed", startedAt, Math.round(performance.now() - t0), {
+        ...detail,
+        error: error instanceof Error ? error.message.slice(0, 300) : "Step failed",
+      });
+      throw error;
+    }
+  }
+
+  async skip(stepKey: string, stepType: StepType, reason: string) {
+    await this.event(stepKey, stepType, "skipped", new Date(), 0, { reason });
+  }
+
+  async finish(status: ExecutionStatus, error?: string) {
+    const { error: dbError } = await this.db
+      .from("workflow_executions")
+      .update({
+        status,
+        error: error ? error.slice(0, 1000) : null,
+        finished_at: new Date().toISOString(),
+        duration_ms: Math.round(performance.now() - this.startedAt),
+      })
+      .eq("id", this.id);
+    if (dbError) logger.error("execution.finish_failed", { code: dbError.code, status });
+  }
+}

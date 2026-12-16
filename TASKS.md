@@ -71,17 +71,20 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Result:** 173 unit ✔ · 79 integration ✔ (TTL, throttle, server-managed columns — verified to fail when the grant is reopened — and cron purge never touching registered accounts) · 56 E2E ✔ · browser-checked 375/768/1440/1920, light + dark.
 - Deferred: lead/company search in ⌘K (M5, needs lead pages); per-workspace demo quotas (M5/M6); `vercel.json` cron schedule (M21).
 
-### M5. Leads core + AI qualification (the slice)
+### M5. Leads core + AI qualification (the slice) ✅ (2026-12-15)
 
-- [ ] Lead schemas, normalization (email, domain, names), dedupe (email/domain/external id)
-- [ ] Manual create/edit/archive; leads table (TanStack: search, sort, filter, paginate, column visibility, bulk select, CSV export)
-- [ ] Lead detail page (contact, company, score + breakdown, research + sources, next action, notes, timeline, CRM status, emails, meetings)
-- [ ] AI provider interface; Anthropic adapter (structured outputs) ; fixture adapter; pricing + usage recording
-- [ ] Qualification service + prompt v1; programmatic total; thresholds; needs_review rule; override flow (admin+)
-- [ ] Protect `leads.ai_score/qualification/score_overridden/last_assessed_at/pipeline_stage/crm_*` from direct client updates (column grants; `record_assessment`/`move_lead_stage` as SECURITY DEFINER with `is_member` checks)
-- [ ] Demo quotas: max leads and AI runs/hour per demo workspace; lead search in ⌘K
-- [ ] Job queue + inline orchestrator; execution & event recording
-- **Accept:** in demo, create lead → run qualification → see breakdown with evidence, "Simulated" label, usage row, execution with events. Unit: scoring/thresholds/schema/normalize/dedupe. Invalid AI output → job fails cleanly, lead marked needs_review.
+- [x] Lead schemas, normalization (email, domain, names), dedupe (external id → email; same company is informational)
+- [x] Manual create/edit/archive/restore; leads table (TanStack v9: search, sort, filter, paginate, column visibility, bulk select, CSV export with formula-injection guard)
+- [x] Lead detail page (contact, company, score + breakdown with evidence, research + sources, next action, notes, timeline, CRM status, emails, meetings, automation runs, AI usage)
+- [x] AI provider interface; Anthropic adapter (structured outputs, typed error mapping, refusal handling); fixture adapter; pricing + usage recording (failed calls too)
+- [x] Qualification service + prompt `qualify/v1`; programmatic total; thresholds; needs_review rule; override flow (admin+, reason required, audit-logged)
+- [x] Protected `leads` score/stage/CRM columns (column grants; `record_assessment`/`move_lead_stage`/`override_assessment`/`book_appointment` as SECURITY DEFINER)
+- [x] Demo quotas (DB triggers: 200 leads/demo workspace, 30 AI jobs/hour); lead search in ⌘K
+- [x] Job queue + inline orchestrator (`after()` + `/api/internal/cron/jobs` drain); execution & event recording; stale-job release; backoff; dead-lettering
+- **Accept:** ✔ in demo, create lead → qualification → breakdown with evidence, "Simulated" label, usage row ($0.00, est.), execution with five steps (E2E at 4 viewports). ✔ Invalid AI output → job `failed`, lead `needs_review`, notification (integration).
+- **Result:** 224 unit ✔ · 92 integration ✔ · 64 E2E ✔ · browser-checked 390/768/1440/1920, light + dark.
+- Fixed along the way: stale demo cookie of a deleted anonymous user broke demo entry (now verified with `getUser()` and signed out locally); demo ids failed strict UUID validation (D34); select triggers showed no value; indeterminate checkbox showed a check; palette kept its query after a selection.
+- Deferred: live Anthropic run (needs the user's key in `.env.local`); retry jitter (M18); server-side table pagination (when needed).
 
 ### M6. Email drafts & approvals
 

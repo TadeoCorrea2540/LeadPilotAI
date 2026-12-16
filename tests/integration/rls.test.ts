@@ -121,7 +121,8 @@ describe("cross-workspace writes", () => {
       p_lead_id: seedB.lead.id,
       p_to_stage: "lost",
     });
-    expect(move.error?.code).toBe("P0002");
+    // SECURITY DEFINER since M5: the lead is found, the membership check refuses.
+    expect(move.error?.code).toBe("42501");
     const approve = await ownerA.db.rpc("approve_email_draft", {
       p_draft_id: seedB.draft.id,
       p_version: 1,

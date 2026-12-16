@@ -56,6 +56,10 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 
 ## Data rules
 
+- Validate ids with `recordId` (`@/lib/validation/ids`), never `z.uuid()`: demo-clone ids are
+  valid Postgres uuids without RFC version bits.
+- Background jobs: register a handler in `services/jobs/worker.ts`; enqueue via a service that
+  checks the role; throw `PermanentJobError` for non-retryable failures.
 - UUID PKs, `workspace_id` on every tenant table, timestamptz UTC, `CHECK`ed status values,
   `archived_at` for soft archive. RLS on every exposed table — add policies in the same migration.
 - Append-only tables (`audit_logs`, `pipeline_events`, `email_approvals`, `lead_assessments`)

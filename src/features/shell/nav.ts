@@ -107,6 +107,15 @@ export function activeNavItem(pathname: string): NavItem | undefined {
 export type Crumb = { label: string; href?: string };
 
 /** Breadcrumbs for an app pathname: workspace root, section, then sub-pages. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SEGMENT_LABELS: Record<string, string> = { new: "New", edit: "Edit" };
+
+/** Readable crumb for a path segment: record ids become "Details". */
+function segmentLabel(segment: string): string {
+  if (UUID.test(segment)) return "Details";
+  return SEGMENT_LABELS[segment] ?? segment.replace(/[-_]+/g, " ");
+}
+
 export function breadcrumbsFor(pathname: string): Crumb[] {
   const item = activeNavItem(pathname);
   if (!item || item.href === "/app") return [{ label: "Overview" }];
@@ -114,7 +123,7 @@ export function breadcrumbsFor(pathname: string): Crumb[] {
   const rest = pathname.slice(item.href.length).split("/").filter(Boolean);
   crumbs.push(rest.length ? { label: item.label, href: item.href } : { label: item.label });
   rest.forEach((segment, i) => {
-    const label = decodeURIComponent(segment).replace(/[-_]+/g, " ");
+    const label = segmentLabel(decodeURIComponent(segment));
     const href = `${item.href}/${rest.slice(0, i + 1).join("/")}`;
     crumbs.push(i === rest.length - 1 ? { label } : { label, href });
   });

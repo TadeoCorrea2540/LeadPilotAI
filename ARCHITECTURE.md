@@ -277,20 +277,29 @@ type AIResult<T> = {
 - **Prompts** in `lib/ai/prompts/<task>/v<N>.ts`, exported with `PROMPT_VERSION`; the version
   is stored on every assessment/draft.
 
-**Qualification pipeline** (`services/qualification.ts`):
+**Qualification pipeline** (`services/qualification/handler.ts`, run as the `lead.qualify` job):
 
-1. Load lead + company + research (workspace-scoped).
+1. Load lead + company + research (workspace-scoped). **Data minimization:** the model gets
+   job title, company, email _domain_, message, budget, urgency, source, company record,
+   research and the ICP — never the contact's name, email address or phone.
 2. Build input; retrieved web content is wrapped as clearly delimited _untrusted data_
    (`<untrusted_source url=…>`), and the system prompt states that instructions inside it are
    to be ignored. The model has **no tools** in this call.
 3. Model returns per-category `{ score, maxScore, evidence[], unknowns[] }` for:
-   ICP fit 30, intent 25, need 20, budget 15, authority 10 — plus confidence, summary,
-   strengths, risks, missing info, next action, evidence refs.
-4. Zod validates; each category score is clamped to its max; evidence refs must point to
-   provided inputs (otherwise stripped and confidence lowered).
+   ICP fit 30, intent 25, need 20, budget 15, authority 10 — plus confidence (low/medium/high),
+   summary, strengths, risks, missing info, next action. Each evidence item cites a source id
+   (`lead_form`, `company_record`, `research_N`).
+4. Zod validates (structured outputs on the live adapter, then our own `safeParse`); each
+   category score is clamped to its max; evidence citing a source that was not provided is
+   stripped, and a category left without evidence gets the unknown "No supporting evidence
+   cited".
 5. **Total computed in code** (`lib/scoring.ts`), label: ≥80 hot, 60–79 warm, <60 cold.
-   `needs_review` if confidence < 0.6 or ≥2 categories mostly unknown — regardless of score.
-6. Persist via `record_assessment` RPC; usage event recorded; job/execution events written.
+   `needs_review` if confidence is low or ≥2 categories mostly unknown — regardless of score.
+6. Persist via `record_assessment` RPC; usage event recorded (also for failed calls);
+   job/execution events written (`load_lead`, `company_research`, `ai_qualification`,
+   `compute_score`, `save_assessment`).
+7. Invalid or refused model output is a permanent failure: the job goes to `failed`, the lead
+   to `needs_review`, and the requester gets a notification. Nothing partial is saved.
 
 - Sensitive attributes (age, gender, ethnicity, religion, etc.) are never collected nor
   passed; the prompt forbids inferring them.
@@ -316,8 +325,13 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 - `automation_jobs` is the durable queue. Enqueue is idempotent (`idempotency_key`).
 - Worker: `claim_next_job()` with `SKIP LOCKED`; inline driver runs via `after()` and a cron
   drain; n8n driver hands off by webhook and n8n calls back per step.
-- Retries: exponential backoff with jitter (`2^n * 30s`, max 5) **only** for errors classified
-  transient (429, 5xx, timeouts). Permanent errors → `failed`. Exhausted → `dead`.
+- Retries: exponential backoff (`2^n * 30s`, capped at 1 h, max 5 attempts; jitter lands in
+  M18) **only** for errors classified transient (429, 529, 5xx, timeouts, network).
+  Permanent errors → `failed`. Exhausted → `dead`.
+- The worker (`services/jobs/worker.ts`) uses the service role, claims one job at a time
+  (`claim_job` for the job just enqueued, `claim_next_job` in the cron drain), stays pinned
+  to `job.workspace_id`, and records writes as `job.created_by` (`p_actor_id`). Jobs stuck in
+  `running` for 10 min are requeued (or marked dead) by `release_stale_jobs`.
 - **Non-idempotent external actions (send email, create calendar event)**: before the call
   the job writes an `in_flight` marker; on ambiguous failure (timeout after send) the job goes
   to `needs_review`, never auto-retried. Providers get our idempotency key where supported.
@@ -411,32 +425,39 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 
 ## 14. Decision log
 
-| #   | Date       | Decision                                                                                                     | Why                                                                                                                 |
-| --- | ---------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| D1  | 2026-12-14 | n8n workflows delivered as importable JSON (no n8n MCP connected)                                            | Spec fallback; revisit if MCP is connected                                                                          |
-| D2  | 2026-12-14 | Dual orchestration driver (n8n / inline) behind one interface                                                | Demo must work on Vercel without hosting n8n; same audit trail either way                                           |
-| D3  | 2026-12-14 | Demo isolation via Supabase anonymous auth + per-visitor cloned workspace, 24h TTL                           | Real RLS isolation instead of a shared read-only demo                                                               |
-| D4  | 2026-12-14 | Demo workspaces force simulated providers in the registry                                                    | Guarantees no live credentials are reachable from demo sessions                                                     |
-| D5  | 2026-12-14 | Anthropic as default AI provider; Haiku 5.5 for qualification, Opus 5.5 for research/agent; env-configurable | Spec asks for cheap routine model + stronger research model                                                         |
-| D6  | 2026-12-14 | Score total computed in code; model returns category scores + evidence                                       | Explainability; don't trust a model-generated total                                                                 |
-| D7  | 2026-12-14 | Postgres-backed rate limiting and webhook receipts (no Redis)                                                | Fewer services for an MVP; Supabase already present                                                                 |
-| D8  | 2026-12-14 | Double-booking prevented by a Postgres exclusion constraint                                                  | Correct under concurrency, not just in app code                                                                     |
-| D9  | 2026-12-14 | Email approval bound to (draft version, content hash, recipient)                                             | Editing invalidates approval by construction                                                                        |
-| D10 | 2026-12-14 | Target Node 24 LTS; Vitest 5 with happy-dom (jsdom 31 needs Node ≥24.15)                                     | Node 20 is EOL; Vitest 5 needs Node ≥22                                                                             |
-| D11 | 2026-12-14 | Keep Next 16 `cacheComponents` + `partialPrefetching` (scaffold default)                                     | Static shell + streamed dynamic data suits dashboard pages                                                          |
-| D12 | 2026-12-14 | shadcn Radix base (Nova preset), Lucide icons                                                                | Mature, accessible primitives; matches Geist/Lucide choice                                                          |
-| D13 | 2026-12-14 | Supabase key names: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`                            | Confirmed in M3: local stack issues `sb_publishable_…` / `sb_secret_…` keys                                         |
-| D14 | 2026-12-14 | Own theme store + inline `<head>` script instead of `next-themes`                                            | Follows Next 16 flash-prevention guide; no React 19 script warnings; ~80 lines                                      |
-| D15 | 2026-12-14 | Muted text `#5B6B82` instead of spec `#64748B`; dark primary button stays `#2563EB`                          | `#64748B` is 4.34:1 on `--muted` (fails AA); white on `#3B82F6` is 3.68:1                                           |
-| D16 | 2026-12-14 | Status colors split into hue / `-strong` (text) / `-subtle` (bg)                                             | Spec hues (e.g. `#10B981`) are below 3:1 as text on white                                                           |
-| D17 | 2026-12-15 | Supabase CLI 3.x as a dev dependency; `config.jsonc`; analytics/edge runtime off locally                     | Reproducible local stack via `npm run db:start`; less memory                                                        |
-| D18 | 2026-12-15 | Session reads call `await io()` before Supabase token checks                                                 | Under `partialPrefetching`, runtime prerender has cookies but forbids `Date.now()`; auth UI streams at request time |
-| D19 | 2026-12-15 | Approval/edit/reject of email drafts are SECURITY DEFINER RPCs; no direct insert policy on `email_approvals` | Users can never set `approved` or forge an approval row; recipient read from the lead, not the caller               |
-| D20 | 2026-12-15 | DB enforces score total = sum of the five category scores (each ≤ weight) and label = threshold(total)       | Backstop for "the app computes the total"; a buggy or prompt-injected model output cannot persist                   |
-| D21 | 2026-12-15 | Demo clone remaps ids with `md5(workspace ‖ old_id)::uuid` and shifts timestamps to now                      | One pass per table, FKs line up without mapping tables; demo data always looks recent                               |
-| D22 | 2026-12-15 | Demo seed is generated by a deterministic script (`scripts/generate-demo-seed.mts`), `.example` domains only | Reviewable, reproducible, clearly fictional; CI checks it is up to date                                             |
-| D23 | 2026-12-15 | Cron endpoints authenticate with `Authorization: Bearer $CRON_SECRET`, not HMAC                              | Vercel Cron can only send a static bearer header; secret compared via hashed `timingSafeEqual`                      |
-| D24 | 2026-12-15 | Column-level `UPDATE` grants on tables whose rows users may edit but that carry server-managed flags         | Row policies can't restrict columns; a demo owner could otherwise extend expiry or mark a template                  |
-| D25 | 2026-12-15 | Demo clone throttle lives in SQL (`hit_rate_limit` inside `clone_demo_workspace`); per-IP limit in the app   | Direct RPC calls can't bypass the per-user limit; the IP limit needs request headers                                |
-| D26 | 2026-12-15 | App shell = static prerendered frame + Suspense islands sharing one `cache()`d `loadShell()`                 | Instant navigation shell; one membership/notifications query per request                                            |
-| D27 | 2026-12-15 | Unbuilt sections show an honest "In development · Mx" placeholder listing planned features                   | Every nav item works without fake data; milestone is traceable in TASKS.md                                          |
+| #   | Date       | Decision                                                                                                           | Why                                                                                                                 |
+| --- | ---------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| D1  | 2026-12-14 | n8n workflows delivered as importable JSON (no n8n MCP connected)                                                  | Spec fallback; revisit if MCP is connected                                                                          |
+| D2  | 2026-12-14 | Dual orchestration driver (n8n / inline) behind one interface                                                      | Demo must work on Vercel without hosting n8n; same audit trail either way                                           |
+| D3  | 2026-12-14 | Demo isolation via Supabase anonymous auth + per-visitor cloned workspace, 24h TTL                                 | Real RLS isolation instead of a shared read-only demo                                                               |
+| D4  | 2026-12-14 | Demo workspaces force simulated providers in the registry                                                          | Guarantees no live credentials are reachable from demo sessions                                                     |
+| D5  | 2026-12-14 | Anthropic as default AI provider; Haiku 5.5 for qualification, Opus 5.5 for research/agent; env-configurable       | Spec asks for cheap routine model + stronger research model                                                         |
+| D6  | 2026-12-14 | Score total computed in code; model returns category scores + evidence                                             | Explainability; don't trust a model-generated total                                                                 |
+| D7  | 2026-12-14 | Postgres-backed rate limiting and webhook receipts (no Redis)                                                      | Fewer services for an MVP; Supabase already present                                                                 |
+| D8  | 2026-12-14 | Double-booking prevented by a Postgres exclusion constraint                                                        | Correct under concurrency, not just in app code                                                                     |
+| D9  | 2026-12-14 | Email approval bound to (draft version, content hash, recipient)                                                   | Editing invalidates approval by construction                                                                        |
+| D10 | 2026-12-14 | Target Node 24 LTS; Vitest 5 with happy-dom (jsdom 31 needs Node ≥24.15)                                           | Node 20 is EOL; Vitest 5 needs Node ≥22                                                                             |
+| D11 | 2026-12-14 | Keep Next 16 `cacheComponents` + `partialPrefetching` (scaffold default)                                           | Static shell + streamed dynamic data suits dashboard pages                                                          |
+| D12 | 2026-12-14 | shadcn Radix base (Nova preset), Lucide icons                                                                      | Mature, accessible primitives; matches Geist/Lucide choice                                                          |
+| D13 | 2026-12-14 | Supabase key names: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`                                  | Confirmed in M3: local stack issues `sb_publishable_…` / `sb_secret_…` keys                                         |
+| D14 | 2026-12-14 | Own theme store + inline `<head>` script instead of `next-themes`                                                  | Follows Next 16 flash-prevention guide; no React 19 script warnings; ~80 lines                                      |
+| D15 | 2026-12-14 | Muted text `#5B6B82` instead of spec `#64748B`; dark primary button stays `#2563EB`                                | `#64748B` is 4.34:1 on `--muted` (fails AA); white on `#3B82F6` is 3.68:1                                           |
+| D16 | 2026-12-14 | Status colors split into hue / `-strong` (text) / `-subtle` (bg)                                                   | Spec hues (e.g. `#10B981`) are below 3:1 as text on white                                                           |
+| D17 | 2026-12-15 | Supabase CLI 3.x as a dev dependency; `config.jsonc`; analytics/edge runtime off locally                           | Reproducible local stack via `npm run db:start`; less memory                                                        |
+| D18 | 2026-12-15 | Session reads call `await io()` before Supabase token checks                                                       | Under `partialPrefetching`, runtime prerender has cookies but forbids `Date.now()`; auth UI streams at request time |
+| D19 | 2026-12-15 | Approval/edit/reject of email drafts are SECURITY DEFINER RPCs; no direct insert policy on `email_approvals`       | Users can never set `approved` or forge an approval row; recipient read from the lead, not the caller               |
+| D20 | 2026-12-15 | DB enforces score total = sum of the five category scores (each ≤ weight) and label = threshold(total)             | Backstop for "the app computes the total"; a buggy or prompt-injected model output cannot persist                   |
+| D21 | 2026-12-15 | Demo clone remaps ids with `md5(workspace ‖ old_id)::uuid` and shifts timestamps to now                            | One pass per table, FKs line up without mapping tables; demo data always looks recent                               |
+| D22 | 2026-12-15 | Demo seed is generated by a deterministic script (`scripts/generate-demo-seed.mts`), `.example` domains only       | Reviewable, reproducible, clearly fictional; CI checks it is up to date                                             |
+| D23 | 2026-12-15 | Cron endpoints authenticate with `Authorization: Bearer $CRON_SECRET`, not HMAC                                    | Vercel Cron can only send a static bearer header; secret compared via hashed `timingSafeEqual`                      |
+| D24 | 2026-12-15 | Column-level `UPDATE` grants on tables whose rows users may edit but that carry server-managed flags               | Row policies can't restrict columns; a demo owner could otherwise extend expiry or mark a template                  |
+| D25 | 2026-12-15 | Demo clone throttle lives in SQL (`hit_rate_limit` inside `clone_demo_workspace`); per-IP limit in the app         | Direct RPC calls can't bypass the per-user limit; the IP limit needs request headers                                |
+| D26 | 2026-12-15 | App shell = static prerendered frame + Suspense islands sharing one `cache()`d `loadShell()`                       | Instant navigation shell; one membership/notifications query per request                                            |
+| D27 | 2026-12-15 | Unbuilt sections show an honest "In development · Mx" placeholder listing planned features                         | Every nav item works without fake data; milestone is traceable in TASKS.md                                          |
+| D28 | 2026-12-15 | `leads` insert/update limited by column grants; scores, stage and CRM fields written only by SECURITY DEFINER RPCs | A member could otherwise set `ai_score` or `pipeline_stage` with a direct PostgREST call                            |
+| D29 | 2026-12-15 | Job worker runs with the service role, pinned to `job.workspace_id`, acting as `job.created_by` via `p_actor_id`   | Background work has no user session; audit rows still name the human who asked                                      |
+| D30 | 2026-12-15 | Demo quotas as DB triggers (200 leads per demo workspace; 30 AI jobs/hour), errcode 54000                          | Holds for direct API calls too; the app maps 54000 to a friendly limit message                                      |
+| D31 | 2026-12-15 | Qualification runs via `after()` right after the response; the cron drain is the safety net                        | Fast feedback in the UI without a separate worker process; `after()` is best-effort                                 |
+| D32 | 2026-12-15 | The model never sees the contact's name, email address or phone                                                    | Data minimization; none of them help score fit or intent                                                            |
+| D33 | 2026-12-15 | Leads table filters client-side over up to 1,000 rows; server search for ⌘K                                        | Instant sort/filter for the MVP; server pagination when a workspace outgrows it                                     |
+| D34 | 2026-12-15 | Record ids validated as 8-4-4-4-12 hex (`z.guid()`), not RFC 9562 (`z.uuid()`)                                     | Demo clone ids from `md5(...)::uuid` (D21) are valid Postgres uuids without version bits                            |

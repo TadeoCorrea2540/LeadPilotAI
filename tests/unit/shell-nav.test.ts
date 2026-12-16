@@ -55,4 +55,15 @@ describe("breadcrumbsFor", () => {
       { label: "team members" },
     ]);
   });
+
+  it("labels record ids and new/edit pages", () => {
+    const id = "0b9f3c8e-6a1d-4f2b-9c3e-1a2b3c4d5e6f";
+    expect(breadcrumbsFor(`/app/leads/${id}/edit`)).toEqual([
+      { label: "Overview", href: "/app" },
+      { label: "Leads", href: "/app/leads" },
+      { label: "Details", href: `/app/leads/${id}` },
+      { label: "Edit" },
+    ]);
+    expect(breadcrumbsFor("/app/leads/new").at(-1)).toEqual({ label: "New" });
+  });
 });

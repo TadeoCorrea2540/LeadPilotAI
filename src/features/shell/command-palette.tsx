@@ -1,8 +1,8 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, LogOut, MoonIcon, RotateCcw, SunIcon, UserPlus } from "lucide-react";
+import { BookOpen, LogOut, MoonIcon, RotateCcw, SunIcon, User, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import {
   Command,
@@ -18,35 +18,85 @@ import {
 import { useTheme } from "@/components/theme/use-theme";
 import { signOutAction } from "@/app/(auth)/actions";
 import { exitDemoAction } from "@/app/app/actions";
+import { searchLeadsAction } from "@/app/app/leads/actions";
 import { DOCS_URL, NAV_ITEMS } from "./nav";
 import { useShell } from "./shell-context";
 
-/**
- * ⌘K palette: jump to any section and run shell actions. Lead and company
- * search joins here once lead pages exist (M5).
- */
+type LeadHit = { id: string; fullName: string; email: string; company: string | null };
+
+/** Debounced server-side lead search (name, email or company). */
+function useLeadSearch(term: string, enabled: boolean): LeadHit[] {
+  const [hits, setHits] = useState<{ term: string; leads: LeadHit[] }>({ term: "", leads: [] });
+  const q = term.trim();
+  useEffect(() => {
+    if (!enabled || q.length < 2) return;
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const leads = await searchLeadsAction(q);
+      if (!cancelled) setHits({ term: q, leads });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [q, enabled]);
+  return enabled && q.length >= 2 && hits.term === q ? hits.leads : [];
+}
+
+/** ⌘K palette: jump to any section, find a lead, run shell actions. */
 export function CommandPalette({ isDemo, isAnonymous }: { isDemo: boolean; isAnonymous: boolean }) {
   const router = useRouter();
   const { paletteOpen, setPaletteOpen, setResetDialogOpen } = useShell();
   const { resolvedTheme, setTheme } = useTheme();
   const [, startTransition] = useTransition();
+  const [search, setSearch] = useState("");
+  const leads = useLeadSearch(search, paletteOpen);
 
   function run(action: () => void) {
     setPaletteOpen(false);
+    setSearch("");
     action();
   }
 
   return (
     <CommandDialog
       open={paletteOpen}
-      onOpenChange={setPaletteOpen}
+      onOpenChange={(open) => {
+        setPaletteOpen(open);
+        if (!open) setSearch("");
+      }}
       title="Search or jump to"
       description="Go to a section or run an action"
     >
       <Command>
-        <CommandInput placeholder="Search pages and actions…" />
+        <CommandInput
+          placeholder="Search leads, pages and actions…"
+          value={search}
+          onValueChange={setSearch}
+        />
         <CommandList>
-          <CommandEmpty>No matching pages or actions.</CommandEmpty>
+          <CommandEmpty>No matching leads, pages or actions.</CommandEmpty>
+          {leads.length ? (
+            <>
+              <CommandGroup heading="Leads">
+                {leads.map((lead) => (
+                  <CommandItem
+                    key={lead.id}
+                    // Server results already match; include the query so cmdk keeps them.
+                    value={`${search} ${lead.fullName} ${lead.email} ${lead.id}`}
+                    onSelect={() => run(() => router.push(`/app/leads/${lead.id}`))}
+                  >
+                    <User aria-hidden />
+                    <span className="truncate">{lead.fullName}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {lead.company ?? lead.email}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+              <CommandSeparator />
+            </>
+          ) : null}
           <CommandGroup heading="Go to">
             {NAV_ITEMS.map(({ href, label, icon: Icon, shortcut, description }) => (
               <CommandItem

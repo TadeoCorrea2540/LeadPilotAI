@@ -66,11 +66,19 @@ test("navigation: sidebar or mobile menu, command palette and g-shortcuts", asyn
   await expect(page).toHaveURL(/\/app\/leads$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Leads");
 
+  // The palette also finds leads by name.
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByPlaceholder("Search pages and actions…").fill("calendar");
+  await page.getByPlaceholder("Search leads, pages and actions…").fill("Theo Mbeki");
+  await page.getByRole("option", { name: /Theo Mbeki/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Theo Mbeki");
+
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByPlaceholder("Search leads, pages and actions…").fill("calendar");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/app\/calendar$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Calendar");
+  // Shortcuts are ignored while any dialog is open, including mid close animation.
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   await page.keyboard.press("g");
   await page.keyboard.press("s");

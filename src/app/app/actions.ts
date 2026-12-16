@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
-import { z } from "zod";
+import { recordId } from "@/lib/validation/ids";
 import {
   ACTIVE_WORKSPACE_COOKIE,
   listMyWorkspaces,
@@ -44,7 +44,7 @@ export async function exitDemoAction(): Promise<ActionResult> {
 }
 
 export async function switchWorkspaceAction(workspaceId: string): Promise<ActionResult> {
-  const id = z.uuid().safeParse(workspaceId);
+  const id = recordId.safeParse(workspaceId);
   const target = id.success ? (await listMyWorkspaces()).find((w) => w.id === id.data) : undefined;
   if (!target) {
     return { ok: false, message: userMessage(new AppError("not_found", "Workspace not found.")) };

@@ -1,11 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 
-// Next skips .env.local when NODE_ENV=test, so load it explicitly (written by `npm run db:env`).
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
-
+// .env.local is loaded by tests/integration/setup-env.ts.
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const PUBLISHABLE = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const SECRET = process.env.SUPABASE_SECRET_KEY;

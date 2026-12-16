@@ -57,8 +57,10 @@ const eslintConfig = defineConfig([
     ]),
   },
   {
-    // Demo provisioning may use the service-role client (anonymous user cleanup).
-    files: ["src/services/demo/**"],
+    // Demo provisioning (anonymous user cleanup) and the job worker (runs jobs
+    // on behalf of their creator, pinned to the job's workspace) may use the
+    // service-role client.
+    files: ["src/services/demo/**", "src/services/jobs/worker.ts"],
     rules: restrict([
       {
         group: ["@/components/*", "@/features/*", "@/app/*"],

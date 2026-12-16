@@ -19,7 +19,10 @@ async function cloneFor(supabase: DbClient): Promise<string> {
   const { data, error } = await supabase.rpc("clone_demo_workspace", {
     p_ttl_hours: serverEnv().DEMO_TTL_HOURS,
   });
-  if (error || !data) throw toAppError(error);
+  if (error || !data) {
+    logger.warn("demo.clone_failed", { code: error?.code, message: error?.message });
+    throw toAppError(error);
+  }
   return data;
 }
 
@@ -28,10 +31,19 @@ async function cloneFor(supabase: DbClient): Promise<string> {
  * and a fresh demo when needed. Reuses an existing demo instead of resetting it.
  */
 export async function startDemoSession(): Promise<string> {
-  const user = await getSessionUser();
+  let user = await getSessionUser();
   if (user) {
     const existing = (await listMyWorkspaces()).find((w) => w.isDemo);
     if (existing) return existing.id;
+    // The session token is checked locally, so it can outlive its user (an
+    // expired demo purged by cron). Confirm with Auth before reusing it.
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.getUser();
+    if (error) {
+      logger.info("demo.stale_session", { status: error.status });
+      await supabase.auth.signOut({ scope: "local" });
+      user = null;
+    }
   }
 
   // Only brand-new sessions count against the per-IP budget.

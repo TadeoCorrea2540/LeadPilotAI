@@ -1354,6 +1354,35 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      claim_job: {
+        Args: { p_job_id: string; p_worker: string };
+        Returns: {
+          attempts: number;
+          correlation_id: string;
+          created_at: string;
+          created_by: string | null;
+          finished_at: string | null;
+          id: string;
+          idempotency_key: string;
+          last_error: string | null;
+          lead_id: string | null;
+          locked_at: string | null;
+          locked_by: string | null;
+          max_attempts: number;
+          next_run_at: string;
+          payload: NonNullable<Json>;
+          status: string;
+          type: string;
+          updated_at: string;
+          workspace_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "automation_jobs";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       claim_next_job: {
         Args: { p_types?: string[]; p_worker: string };
         Returns: {
@@ -1418,6 +1447,7 @@ export type Database = {
         };
       };
       email_content_hash: { Args: { body: string; subject: string }; Returns: string };
+      flag_lead_for_review: { Args: { p_lead_id: string }; Returns: undefined };
       hit_rate_limit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
@@ -1426,6 +1456,7 @@ export type Database = {
         Args: { min_role?: Database["public"]["Enums"]["member_role"]; ws: string };
         Returns: boolean;
       };
+      is_service_role: { Args: Record<PropertyKey, never>; Returns: boolean };
       move_lead_stage: {
         Args: { p_lead_id: string; p_reason?: string; p_to_stage: string };
         Returns: {
@@ -1509,6 +1540,7 @@ export type Database = {
       qualification_label: { Args: { score: number }; Returns: string };
       record_assessment: {
         Args: {
+          p_actor_id?: string;
           p_category_scores: Json;
           p_confidence: string;
           p_is_simulated: boolean;
@@ -1576,6 +1608,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      release_stale_jobs: { Args: { p_older_than_seconds?: number }; Returns: number };
       require_member: {
         Args: { min_role: Database["public"]["Enums"]["member_role"]; ws: string };
         Returns: undefined;

@@ -45,7 +45,7 @@ const DOT_COLOR: Partial<Record<NonNullable<BadgeVariant>, string>> = {
   simulated: "bg-muted-foreground",
 };
 
-type BadgeVariant = VariantProps<typeof badgeVariants>["variant"];
+export type BadgeVariant = VariantProps<typeof badgeVariants>["variant"];
 
 function Badge({
   className,
