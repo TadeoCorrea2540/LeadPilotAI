@@ -84,6 +84,8 @@ export const serverEnvSchema = z.object({
   // Demo mode
   DEMO_ALLOW_LIVE_AI: bool(false),
   DEMO_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  // New demo sessions allowed per client IP per hour (anonymous sign-in + clone).
+  DEMO_STARTS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).max(10_000).default(10),
 
   // Exposes /dev/* pages (design system showcase) in production builds, for visual QA.
   ENABLE_DEV_PAGES: bool(false),

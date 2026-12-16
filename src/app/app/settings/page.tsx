@@ -1,0 +1,109 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ProfileForm, WorkspaceNameForm } from "@/features/settings/settings-forms";
+import { requireMember } from "@/lib/auth/session";
+import { ROLE_LABELS, isRole } from "@/lib/auth/permissions";
+import { getProfile } from "@/services/workspace/profile";
+import { listMembers } from "@/services/workspace/workspaces";
+import { renameWorkspaceAction, updateProfileAction } from "./actions";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default function SettingsPage() {
+  return (
+    <>
+      <PageHeader title="Settings" description="Your profile, workspace and team." />
+      <Suspense fallback={<SettingsSkeleton />}>
+        <SettingsContent />
+      </Suspense>
+    </>
+  );
+}
+
+async function SettingsContent() {
+  const ctx = await requireMember("viewer");
+  const [profile, members] = await Promise.all([getProfile(ctx), listMembers(ctx)]);
+  return (
+    <div className="grid max-w-3xl gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Profile</h2>
+          </CardTitle>
+          <CardDescription>
+            {ctx.user.isAnonymous
+              ? "You're using an anonymous demo session. Create an account to keep a profile."
+              : `Signed in as ${ctx.user.email ?? "unknown email"}.`}
+          </CardDescription>
+        </CardHeader>
+        {ctx.user.isAnonymous ? null : (
+          <CardContent>
+            <ProfileForm action={updateProfileAction} displayName={profile.displayName ?? ""} />
+          </CardContent>
+        )}
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <h2>Workspace</h2>
+            {ctx.isDemo ? <Badge variant="simulated">Demo</Badge> : null}
+          </CardTitle>
+          <CardDescription>
+            Your role here is {ROLE_LABELS[ctx.role]}.
+            {ctx.isDemo
+              ? " Demo workspaces are private to you and deleted automatically when they expire."
+              : null}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WorkspaceNameForm
+            action={renameWorkspaceAction}
+            name={ctx.workspace.name}
+            canEdit={ctx.can("workspace.manage")}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Members</h2>
+          </CardTitle>
+          <CardDescription>
+            People with access to this workspace. Invitations arrive in a later milestone.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y divide-border">
+            {members.map((m) => (
+              <li key={m.userId} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 truncate text-sm font-medium">
+                  {m.displayName ?? (ctx.user.isAnonymous && m.isYou ? "Demo visitor" : "Member")}
+                  {m.isYou ? (
+                    <span className="font-normal text-muted-foreground"> (you)</span>
+                  ) : null}
+                </span>
+                <Badge variant="outline">{isRole(m.role) ? ROLE_LABELS[m.role] : m.role}</Badge>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SettingsSkeleton() {
+  return (
+    <div className="grid max-w-3xl gap-6" aria-busy aria-label="Loading settings">
+      {[0, 1, 2].map((i) => (
+        <Skeleton key={i} className="h-44 w-full" />
+      ))}
+    </div>
+  );
+}

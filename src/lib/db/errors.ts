@@ -10,6 +10,7 @@ export type DbErrorKind =
   | "invalid_input"
   | "duplicate"
   | "slot_taken"
+  | "rate_limited"
   | "unknown";
 
 export class AppError extends Error {
@@ -34,6 +35,7 @@ const BY_CODE: Record<string, DbErrorKind> = {
   "23502": "invalid_input",
   "23505": "duplicate",
   "23P01": "slot_taken",
+  "54000": "rate_limited",
 };
 
 const DEFAULT_MESSAGES: Record<DbErrorKind, string> = {
@@ -44,6 +46,7 @@ const DEFAULT_MESSAGES: Record<DbErrorKind, string> = {
   invalid_input: "Some of the values are not valid.",
   duplicate: "A record with the same details already exists.",
   slot_taken: "That time slot is already booked.",
+  rate_limited: "Too many requests. Please wait a few minutes and try again.",
   unknown: "Something went wrong. Please try again.",
 };
 

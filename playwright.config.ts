@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
+export const E2E_CRON_SECRET = "e2e-only-cron-secret-0123456789abcdef";
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 
 /**
@@ -39,6 +40,12 @@ export default defineConfig({
         command: `npm run start -- --port ${PORT}`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
+        // Many demo sessions start from 127.0.0.1 during a run.
+        env: {
+          DEMO_STARTS_PER_IP_PER_HOUR: "10000",
+          // Test-only value for the cleanup cron endpoint (never a real secret).
+          CRON_SECRET: E2E_CRON_SECRET,
+        },
         timeout: 120_000,
       },
 });

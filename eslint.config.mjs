@@ -57,6 +57,16 @@ const eslintConfig = defineConfig([
     ]),
   },
   {
+    // Demo provisioning may use the service-role client (anonymous user cleanup).
+    files: ["src/services/demo/**"],
+    rules: restrict([
+      {
+        group: ["@/components/*", "@/features/*", "@/app/*"],
+        message: "Services must not depend on UI or routes.",
+      },
+    ]),
+  },
+  {
     files: ["src/repositories/**"],
     rules: restrict([
       {

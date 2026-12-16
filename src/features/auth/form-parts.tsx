@@ -3,18 +3,23 @@
 import { useFormStatus } from "react-dom";
 import { CircleAlert, CircleCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { FormState } from "@/lib/validation/auth";
 import { cn } from "@/lib/utils";
 
 export function SubmitButton({
   children,
   pendingLabel,
+  className = "w-full",
 }: {
   children: React.ReactNode;
   pendingLabel: string;
+  className?: string;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" className="w-full" disabled={pending} aria-disabled={pending}>
+    <Button type="submit" className={className} disabled={pending} aria-disabled={pending}>
       {pending ? (
         <>
           <Loader2 className="animate-spin" aria-hidden />
@@ -57,6 +62,50 @@ export function FormMessage({
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>{message}</span>
+    </div>
+  );
+}
+
+export function Field({
+  name,
+  label,
+  state,
+  hint,
+  aside,
+  ...input
+}: {
+  name: string;
+  label: string;
+  state: FormState;
+  hint?: string;
+  aside?: React.ReactNode;
+} & React.ComponentProps<typeof Input>) {
+  const errors = state.fieldErrors?.[name];
+  const errorId = `${name}-error`;
+  const hintId = `${name}-hint`;
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between">
+        <Label htmlFor={name}>{label}</Label>
+        {aside}
+      </div>
+      <Input
+        id={name}
+        name={name}
+        aria-invalid={errors?.length ? true : undefined}
+        aria-describedby={
+          [errors?.length ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ") ||
+          undefined
+        }
+        defaultValue={state.values?.[name]}
+        {...input}
+      />
+      {hint && !errors?.length ? (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+      <FieldError id={errorId} errors={errors} />
     </div>
   );
 }

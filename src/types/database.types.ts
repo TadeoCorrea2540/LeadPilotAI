@@ -1383,7 +1383,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
-      clone_demo_workspace: { Args: Record<PropertyKey, never>; Returns: string };
+      clone_demo_workspace: { Args: { p_ttl_hours?: number }; Returns: string };
       create_workspace: { Args: { p_name: string }; Returns: string };
       demo_remap: { Args: { old_id: string; ws: string }; Returns: string };
       edit_email_draft: {

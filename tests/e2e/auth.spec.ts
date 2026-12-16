@@ -1,18 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-
-// Runs against the local Supabase stack (`npm run db:start && npm run db:env`).
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+import { localAdmin } from "./support";
 
 const created: string[] = [];
 
 test.afterAll(async () => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) return;
-  const admin = createClient(url, key, { auth: { persistSession: false } });
+  const admin = localAdmin();
+  if (!admin) return;
   const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
   for (const user of data.users.filter((u) => u.email && created.includes(u.email))) {
     await admin.from("workspaces").delete().eq("created_by", user.id);
@@ -36,10 +30,9 @@ test("sign up, create a workspace, sign out; the app is protected again", async 
 
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { name: "E2E Workspace" })).toBeVisible();
-  await expect(page.getByText("Owner", { exact: true })).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
-
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("menu").getByText(email)).toBeVisible();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto("/app");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fapp$/);

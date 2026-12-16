@@ -47,6 +47,8 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
   and grant only the role that needs it (default privileges already revoke). SECURITY DEFINER only
   when the caller must not be able to do the write directly; check `is_member()` inside.
 - Child tables reference parents with composite `(workspace_id, id)` FKs (no cross-tenant links).
+- Rows users may edit but that carry server-managed flags get column-level `UPDATE` grants
+  (see `*_demo_hardening.sql`); row policies alone cannot restrict columns.
 - Server code reads the session through `@/lib/auth/session` (`getSessionUser`, `requireMember`);
   the active workspace cookie is trusted only after matching a membership row.
 - External services only through `lib/integrations/<provider>` adapters with `live` + `simulated`
@@ -102,6 +104,9 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
   1px borders; shadows sparingly; no emoji icons (Lucide only).
 - Every data view has loading skeleton, empty state, and error state. Every visible control works.
 - Server Components by default; `"use client"` only for interactive islands.
+- App shell (`src/app/app/layout.tsx`): static frame + Suspense islands using `loadShell()`;
+  nav items live in `features/shell/nav.ts` (unit test checks every href has a page).
+  Unbuilt sections use `SectionPlaceholder` with their milestone — never fake data.
 - Check light + dark and 390/768/1440/1920 widths before calling a page done.
 
 ## Definition of done per milestone

@@ -236,7 +236,9 @@
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
-      "anonymous_users": 30,
+      // Raised locally because the E2E suite starts many demo sessions. Hosted projects keep the
+      // default (30); the app also enforces its own per-IP limit on demo starts.
+      "anonymous_users": 1000,
       // Number of sessions that can be refreshed in a 5 minute interval per IP address.
       "token_refresh": 150,
       // Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).

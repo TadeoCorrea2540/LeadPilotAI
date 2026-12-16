@@ -1,0 +1,43 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { requireMember } from "@/lib/auth/session";
+import { userMessage } from "@/lib/db/errors";
+import {
+  displayNameSchema,
+  fieldErrorsOf,
+  workspaceNameSchema,
+  type FormState,
+} from "@/lib/validation/auth";
+import { updateDisplayName } from "@/services/workspace/profile";
+import { renameWorkspace } from "@/services/workspace/workspaces";
+
+export async function updateProfileAction(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = displayNameSchema.safeParse(Object.fromEntries(formData));
+  const values = { displayName: String(formData.get("displayName") ?? "") };
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+  try {
+    await updateDisplayName(await requireMember("viewer"), parsed.data.displayName);
+  } catch (error) {
+    return { status: "error", message: userMessage(error), values };
+  }
+  refresh();
+  return { status: "success", message: "Profile saved.", values };
+}
+
+export async function renameWorkspaceAction(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = workspaceNameSchema.safeParse(Object.fromEntries(formData));
+  const values = { name: String(formData.get("name") ?? "") };
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+  try {
+    await renameWorkspace(await requireMember("workspace.manage"), parsed.data.name);
+  } catch (error) {
+    return { status: "error", message: userMessage(error), values };
+  }
+  refresh();
+  return { status: "success", message: "Workspace renamed.", values };
+}

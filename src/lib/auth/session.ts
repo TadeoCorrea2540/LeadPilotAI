@@ -8,6 +8,17 @@ import { can, isRole, PERMISSIONS, roleAtLeast, type Permission, type Role } fro
 
 export const ACTIVE_WORKSPACE_COOKIE = "lp-ws";
 
+/** Remembers the active workspace. Readers still verify membership (requireMember). */
+export async function setActiveWorkspaceCookie(workspaceId: string): Promise<void> {
+  (await cookies()).set(ACTIVE_WORKSPACE_COOKIE, workspaceId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
 export type SessionUser = { id: string; email: string | null; isAnonymous: boolean };
 
 export type WorkspaceSummary = {

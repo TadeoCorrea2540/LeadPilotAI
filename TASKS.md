@@ -60,12 +60,16 @@ breakdown → draft → approve → simulated send → execution history), then 
 
 ## Phase 2 — Vertical slice + frontend
 
-### M4. Demo entry & app shell
+### M4. Demo entry & app shell ✅ (2026-12-15)
 
-- [ ] `/demo` → anonymous sign-in → `clone_demo_workspace` → redirect to `/app`; demo quotas & IP limit
-- [ ] Shell: sidebar (10 items + docs/theme/profile), mobile nav, top bar (breadcrumbs, search, ⌘K palette, notifications, workspace indicator, account menu)
-- [ ] Demo banner + Reset Demo; expired-demo cleanup route (cron, HMAC)
-- **Accept:** two browsers get two isolated demo workspaces; reset restores only the caller's data.
+- [x] `/demo` → anonymous sign-in → `clone_demo_workspace(ttl)` → `/app`; existing demo reused; per-IP limit (`DEMO_STARTS_PER_IP_PER_HOUR`) + per-user clone throttle in SQL
+- [x] Shell: sidebar (10 items + docs/theme/profile), mobile nav sheet, top bar (breadcrumbs, search button, ⌘K palette, notifications with mark-all-read, workspace switcher, account menu); shortcuts ⌘K, `/`, `g` + letter
+- [x] Demo banner + Reset Demo (confirm dialog, toast) + Exit demo (deletes workspace and anonymous user); `/api/internal/cron/cleanup` (Bearer `CRON_SECRET`)
+- [x] Settings: display name, workspace rename (admin+), member list; honest placeholders for unbuilt sections; app error / not-found states
+- [x] Migration `demo_hardening`: column-level grants (workspaces, notifications, profiles), TTL parameter, clone throttle
+- **Accept:** ✔ two browsers get two isolated demo workspaces; reset restores only the caller's data (E2E at 4 viewports).
+- **Result:** 173 unit ✔ · 79 integration ✔ (TTL, throttle, server-managed columns — verified to fail when the grant is reopened — and cron purge never touching registered accounts) · 56 E2E ✔ · browser-checked 375/768/1440/1920, light + dark.
+- Deferred: lead/company search in ⌘K (M5, needs lead pages); per-workspace demo quotas (M5/M6); `vercel.json` cron schedule (M21).
 
 ### M5. Leads core + AI qualification (the slice)
 
@@ -74,6 +78,8 @@ breakdown → draft → approve → simulated send → execution history), then 
 - [ ] Lead detail page (contact, company, score + breakdown, research + sources, next action, notes, timeline, CRM status, emails, meetings)
 - [ ] AI provider interface; Anthropic adapter (structured outputs) ; fixture adapter; pricing + usage recording
 - [ ] Qualification service + prompt v1; programmatic total; thresholds; needs_review rule; override flow (admin+)
+- [ ] Protect `leads.ai_score/qualification/score_overridden/last_assessed_at/pipeline_stage/crm_*` from direct client updates (column grants; `record_assessment`/`move_lead_stage` as SECURITY DEFINER with `is_member` checks)
+- [ ] Demo quotas: max leads and AI runs/hour per demo workspace; lead search in ⌘K
 - [ ] Job queue + inline orchestrator; execution & event recording
 - **Accept:** in demo, create lead → run qualification → see breakdown with evidence, "Simulated" label, usage row, execution with events. Unit: scoring/thresholds/schema/normalize/dedupe. Invalid AI output → job fails cleanly, lead marked needs_review.
 

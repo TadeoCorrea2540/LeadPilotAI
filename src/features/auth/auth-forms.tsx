@@ -2,56 +2,10 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { initialFormState, type FormState } from "@/lib/validation/auth";
-import { FieldError, FormMessage, SubmitButton } from "./form-parts";
+import { Field, FormMessage, SubmitButton } from "./form-parts";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
-
-function Field({
-  name,
-  label,
-  state,
-  hint,
-  aside,
-  ...input
-}: {
-  name: string;
-  label: string;
-  state: FormState;
-  hint?: string;
-  aside?: React.ReactNode;
-} & React.ComponentProps<typeof Input>) {
-  const errors = state.fieldErrors?.[name];
-  const errorId = `${name}-error`;
-  const hintId = `${name}-hint`;
-  return (
-    <div className="grid gap-1.5">
-      <div className="flex items-center justify-between">
-        <Label htmlFor={name}>{label}</Label>
-        {aside}
-      </div>
-      <Input
-        id={name}
-        name={name}
-        aria-invalid={errors?.length ? true : undefined}
-        aria-describedby={
-          [errors?.length ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ") ||
-          undefined
-        }
-        defaultValue={state.values?.[name]}
-        {...input}
-      />
-      {hint && !errors?.length ? (
-        <p id={hintId} className="text-xs text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
-      <FieldError id={errorId} errors={errors} />
-    </div>
-  );
-}
 
 export function SignInForm({
   action,

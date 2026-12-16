@@ -22,6 +22,10 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
           New here?{" "}
           <Link href="/sign-up" className="font-medium text-primary-strong hover:underline">
             Create an account
+          </Link>{" "}
+          or{" "}
+          <Link href="/demo" className="font-medium text-primary-strong hover:underline">
+            try the demo
           </Link>
         </span>
       }

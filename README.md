@@ -25,8 +25,8 @@ npm run db:reset      # applies migrations and loads the fictional demo template
 npm run dev           # http://localhost:3000
 ```
 
-Sign up at `/sign-up` (local email confirmation is off; emails go to Mailpit at
-http://127.0.0.1:54324).
+Open `/demo` to explore a private copy of the fictional sample workspace, or sign up at
+`/sign-up` (local email confirmation is off; emails go to Mailpit at http://127.0.0.1:54324).
 
 ## Tests
 

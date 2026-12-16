@@ -1,0 +1,58 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { activeNavItem, breadcrumbsFor, NAV_ITEMS } from "@/features/shell/nav";
+
+describe("NAV_ITEMS", () => {
+  it("has the ten workspace sections in spec order", () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual([
+      "Overview",
+      "Leads",
+      "Pipeline",
+      "AI Agent",
+      "Workflows",
+      "Email Center",
+      "Calendar",
+      "Integrations",
+      "Activity Logs",
+      "Settings",
+    ]);
+  });
+
+  it("uses unique hrefs and shortcut letters", () => {
+    expect(new Set(NAV_ITEMS.map((i) => i.href)).size).toBe(NAV_ITEMS.length);
+    expect(new Set(NAV_ITEMS.map((i) => i.shortcut)).size).toBe(NAV_ITEMS.length);
+    for (const item of NAV_ITEMS) expect(item.shortcut).toMatch(/^[a-z]$/);
+  });
+
+  it("links only to pages that exist", () => {
+    for (const { href } of NAV_ITEMS) {
+      const dir = href === "/app" ? "src/app/app" : `src/app${href}`;
+      expect(existsSync(`${dir}/page.tsx`), href).toBe(true);
+    }
+  });
+});
+
+describe("activeNavItem", () => {
+  it("matches the section and its sub-pages, not look-alike prefixes", () => {
+    expect(activeNavItem("/app")?.label).toBe("Overview");
+    expect(activeNavItem("/app/leads")?.label).toBe("Leads");
+    expect(activeNavItem("/app/leads/123")?.label).toBe("Leads");
+    expect(activeNavItem("/app/leadsx")?.label).toBe("Overview");
+    expect(activeNavItem("/sign-in")).toBeUndefined();
+  });
+});
+
+describe("breadcrumbsFor", () => {
+  it("builds overview → section → sub-page trails", () => {
+    expect(breadcrumbsFor("/app")).toEqual([{ label: "Overview" }]);
+    expect(breadcrumbsFor("/app/email")).toEqual([
+      { label: "Overview", href: "/app" },
+      { label: "Email Center" },
+    ]);
+    expect(breadcrumbsFor("/app/settings/team-members")).toEqual([
+      { label: "Overview", href: "/app" },
+      { label: "Settings", href: "/app/settings" },
+      { label: "team members" },
+    ]);
+  });
+});

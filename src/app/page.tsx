@@ -10,11 +10,14 @@ export default function Home() {
       </p>
       <h1 className="text-3xl font-semibold tracking-tight">LeadPilot AI</h1>
       <p className="max-w-md text-muted-foreground">Turn every lead into an opportunity.</p>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
         <Button asChild>
-          <Link href="/sign-up">Create account</Link>
+          <Link href="/demo">Explore live demo</Link>
         </Button>
         <Button asChild variant="outline">
+          <Link href="/sign-up">Create account</Link>
+        </Button>
+        <Button asChild variant="ghost">
           <Link href="/sign-in">Sign in</Link>
         </Button>
       </div>

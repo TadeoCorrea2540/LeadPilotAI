@@ -46,3 +46,7 @@ export const initialFormState: FormState = { status: "idle" };
 export function fieldErrorsOf(error: z.ZodError): FormState["fieldErrors"] {
   return z.flattenError(error).fieldErrors as FormState["fieldErrors"];
 }
+
+export const displayNameSchema = z.object({
+  displayName: z.string().trim().min(1, "Enter your name.").max(120, "Use at most 120 characters."),
+});
