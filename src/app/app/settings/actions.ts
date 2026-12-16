@@ -5,12 +5,14 @@ import { requireMember } from "@/lib/auth/session";
 import { userMessage } from "@/lib/db/errors";
 import {
   displayNameSchema,
+  emailSettingsSchema,
   fieldErrorsOf,
   workspaceNameSchema,
   type FormState,
 } from "@/lib/validation/auth";
 import { updateDisplayName } from "@/services/workspace/profile";
 import { renameWorkspace } from "@/services/workspace/workspaces";
+import { updateEmailSettings } from "@/services/email/drafts";
 
 export async function updateProfileAction(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = displayNameSchema.safeParse(Object.fromEntries(formData));
@@ -40,4 +42,25 @@ export async function renameWorkspaceAction(_: FormState, formData: FormData): P
   }
   refresh();
   return { status: "success", message: "Workspace renamed.", values };
+}
+
+export async function updateEmailSettingsAction(
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const values = {
+    offering: String(formData.get("offering") ?? ""),
+    defaultTone: String(formData.get("defaultTone") ?? ""),
+  };
+  const parsed = emailSettingsSchema.safeParse(values);
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+  try {
+    await updateEmailSettings(await requireMember("workspace.manage"), parsed.data);
+  } catch (error) {
+    return { status: "error", message: userMessage(error), values };
+  }
+  refresh();
+  return { status: "success", message: "Email settings saved.", values };
 }

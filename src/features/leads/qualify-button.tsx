@@ -40,7 +40,13 @@ export function QualifyButton({
  * Refreshes the page while a job for this lead is queued or running, backing
  * off to every 5 s and stopping after two minutes (the cron sweep takes over).
  */
-export function JobPoller({ active }: { active: boolean }) {
+export function JobPoller({
+  active,
+  label = "Qualification in progress",
+}: {
+  active: boolean;
+  label?: string;
+}) {
   const router = useRouter();
   const started = useRef<number | null>(null);
   useEffect(() => {
@@ -56,7 +62,7 @@ export function JobPoller({ active }: { active: boolean }) {
   });
   return active ? (
     <p className="sr-only" role="status">
-      Qualification in progress
+      {label}
     </p>
   ) : null;
 }

@@ -409,6 +409,7 @@ export type Database = {
           content_hash: string;
           created_at: string;
           created_by: string | null;
+          delivery_provider: string | null;
           generation_assessment_id: string | null;
           id: string;
           is_simulated: boolean;
@@ -432,6 +433,7 @@ export type Database = {
           content_hash?: string;
           created_at?: string;
           created_by?: string | null;
+          delivery_provider?: string | null;
           generation_assessment_id?: string | null;
           id?: string;
           is_simulated?: boolean;
@@ -454,6 +456,7 @@ export type Database = {
           content_hash?: string;
           created_at?: string;
           created_by?: string | null;
+          delivery_provider?: string | null;
           generation_assessment_id?: string | null;
           id?: string;
           is_simulated?: boolean;
@@ -1220,6 +1223,7 @@ export type Database = {
           created_at: string;
           default_tone: string;
           icp: NonNullable<Json>;
+          offering: string;
           scoring_version: string;
           timezone: string;
           updated_at: string;
@@ -1231,6 +1235,7 @@ export type Database = {
           created_at?: string;
           default_tone?: string;
           icp?: NonNullable<Json>;
+          offering?: string;
           scoring_version?: string;
           timezone?: string;
           updated_at?: string;
@@ -1241,6 +1246,7 @@ export type Database = {
           created_at?: string;
           default_tone?: string;
           icp?: NonNullable<Json>;
+          offering?: string;
           scoring_version?: string;
           timezone?: string;
           updated_at?: string;
@@ -1413,15 +1419,59 @@ export type Database = {
         };
       };
       clone_demo_workspace: { Args: { p_ttl_hours?: number }; Returns: string };
-      create_workspace: { Args: { p_name: string }; Returns: string };
-      demo_remap: { Args: { old_id: string; ws: string }; Returns: string };
-      edit_email_draft: {
-        Args: { p_body: string; p_draft_id: string; p_expected_version: number; p_subject: string };
+      complete_email_send: {
+        Args: {
+          p_actor_id?: string;
+          p_draft_id: string;
+          p_provider: string;
+          p_provider_message_id: string;
+        };
         Returns: {
           body: string;
           content_hash: string;
           created_at: string;
           created_by: string | null;
+          delivery_provider: string | null;
+          generation_assessment_id: string | null;
+          id: string;
+          is_simulated: boolean;
+          last_error: string | null;
+          lead_id: string;
+          model: string | null;
+          prompt_version: string | null;
+          provider_message_id: string | null;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          tone: string;
+          updated_at: string;
+          validation_flags: NonNullable<Json>;
+          version: number;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "email_drafts";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      create_workspace: { Args: { p_name: string }; Returns: string };
+      demo_remap: { Args: { old_id: string; ws: string }; Returns: string };
+      edit_email_draft: {
+        Args: {
+          p_body: string;
+          p_draft_id: string;
+          p_expected_version: number;
+          p_subject: string;
+          p_validation_flags?: Json;
+        };
+        Returns: {
+          body: string;
+          content_hash: string;
+          created_at: string;
+          created_by: string | null;
+          delivery_provider: string | null;
           generation_assessment_id: string | null;
           id: string;
           is_simulated: boolean;
@@ -1447,6 +1497,38 @@ export type Database = {
         };
       };
       email_content_hash: { Args: { body: string; subject: string }; Returns: string };
+      fail_email_send: {
+        Args: { p_draft_id: string; p_error: string; p_outcome_unknown: boolean };
+        Returns: {
+          body: string;
+          content_hash: string;
+          created_at: string;
+          created_by: string | null;
+          delivery_provider: string | null;
+          generation_assessment_id: string | null;
+          id: string;
+          is_simulated: boolean;
+          last_error: string | null;
+          lead_id: string;
+          model: string | null;
+          prompt_version: string | null;
+          provider_message_id: string | null;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          tone: string;
+          updated_at: string;
+          validation_flags: NonNullable<Json>;
+          version: number;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "email_drafts";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       flag_lead_for_review: { Args: { p_lead_id: string }; Returns: undefined };
       hit_rate_limit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
@@ -1609,9 +1691,90 @@ export type Database = {
         };
       };
       release_stale_jobs: { Args: { p_older_than_seconds?: number }; Returns: number };
+      request_email_send: {
+        Args: { p_content_hash: string; p_draft_id: string; p_version: number };
+        Returns: string;
+      };
       require_member: {
         Args: { min_role: Database["public"]["Enums"]["member_role"]; ws: string };
         Returns: undefined;
+      };
+      resolve_email_delivery: {
+        Args: { p_delivered: boolean; p_draft_id: string; p_note?: string };
+        Returns: {
+          body: string;
+          content_hash: string;
+          created_at: string;
+          created_by: string | null;
+          delivery_provider: string | null;
+          generation_assessment_id: string | null;
+          id: string;
+          is_simulated: boolean;
+          last_error: string | null;
+          lead_id: string;
+          model: string | null;
+          prompt_version: string | null;
+          provider_message_id: string | null;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          tone: string;
+          updated_at: string;
+          validation_flags: NonNullable<Json>;
+          version: number;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "email_drafts";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      save_generated_draft: {
+        Args: {
+          p_actor_id?: string;
+          p_body: string;
+          p_draft_id?: string;
+          p_generation_assessment_id?: string;
+          p_is_simulated: boolean;
+          p_lead_id: string;
+          p_model: string;
+          p_prompt_version: string;
+          p_subject: string;
+          p_tone: string;
+          p_validation_flags: Json;
+          p_workspace_id: string;
+        };
+        Returns: {
+          body: string;
+          content_hash: string;
+          created_at: string;
+          created_by: string | null;
+          delivery_provider: string | null;
+          generation_assessment_id: string | null;
+          id: string;
+          is_simulated: boolean;
+          last_error: string | null;
+          lead_id: string;
+          model: string | null;
+          prompt_version: string | null;
+          provider_message_id: string | null;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          tone: string;
+          updated_at: string;
+          validation_flags: NonNullable<Json>;
+          version: number;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "email_drafts";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       shares_workspace_with: { Args: { other_user: string }; Returns: boolean };
     };

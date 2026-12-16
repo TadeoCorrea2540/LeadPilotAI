@@ -555,7 +555,7 @@ stagePlan.forEach((stage, i) => {
             ? "Reply with a short case-style overview and ask about timeline."
             : "Add to a nurture sequence; no immediate outreach.",
       prompt_version: "qualify/v1",
-      model: "fixture:qualify-v1",
+      model: "fixture:qualification",
       provider: "fixture",
       is_simulated: true,
       created_at: assessedAt,
@@ -563,7 +563,7 @@ stagePlan.forEach((stage, i) => {
     rows.usage.push({
       workspace_id: WS,
       provider: "fixture",
-      model: "fixture:qualify-v1",
+      model: "fixture:qualification",
       request_type: "qualification",
       input_tokens: int(1800, 3200),
       output_tokens: int(450, 900),
@@ -587,7 +587,7 @@ stagePlan.forEach((stage, i) => {
         key: "ai_qualification",
         type: "ai",
         ms: int(900, 2600),
-        detail: { model: "fixture:qualify-v1" },
+        detail: { model: "fixture:qualification" },
       },
       { key: "compute_score", type: "decision", ms: int(2, 8), detail: { total } },
       { key: "save_assessment", type: "database", ms: int(15, 50) },
@@ -658,11 +658,19 @@ stagePlan.forEach((stage, i) => {
       generation_assessment_id: assessmentId,
       validation_flags: [],
       prompt_version: "email/v1",
-      model: "fixture:email-v1",
+      model: "fixture:email_draft",
       is_simulated: true,
       provider_message_id: status === "sent" ? `sim-${draftId.slice(0, 8)}` : null,
+      delivery_provider: status === "sent" ? "simulated" : null,
       sent_at: status === "sent" ? new Date(createdAt.getTime() + 3_600_000) : null,
       created_at: createdAt,
+      // Last change: the send, the decision, or creation for drafts still pending.
+      updated_at:
+        status === "sent"
+          ? new Date(createdAt.getTime() + 3_600_000)
+          : status === "rejected"
+            ? new Date(createdAt.getTime() + 1_800_000)
+            : createdAt,
     });
     if (status === "sent" || status === "rejected") {
       rows.approvals.push({
@@ -680,7 +688,7 @@ stagePlan.forEach((stage, i) => {
     rows.usage.push({
       workspace_id: WS,
       provider: "fixture",
-      model: "fixture:email-v1",
+      model: "fixture:email_draft",
       request_type: "email_draft",
       input_tokens: int(1200, 2200),
       output_tokens: int(250, 500),
@@ -892,6 +900,8 @@ sql += insert("workspace_settings", [
       notes: "B2B teams with 2+ sales reps handling 100+ inbound leads per month.",
     },
     default_tone: "consultative",
+    offering:
+      "A lead-response service for B2B sales teams: every inbound lead is scored within minutes, the best ones are routed to a rep the same day, and reps approve each first-touch email before it is sent. Pilots start with one team and a 30-minute setup call.",
   },
 ]);
 sql += insert(

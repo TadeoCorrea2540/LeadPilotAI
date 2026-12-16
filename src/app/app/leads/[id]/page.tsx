@@ -48,6 +48,10 @@ import { AppError } from "@/lib/db/errors";
 import { formatTimeAgo } from "@/lib/format/time";
 import { getLeadDetail, type LeadDetail } from "@/services/leads/detail";
 import { addNoteAction, overrideScoreAction } from "../actions";
+import { DraftRequest } from "@/features/email/draft-request";
+import { draftStatusMeta } from "@/features/email/labels";
+import type { Tone } from "@/lib/email/tones";
+import { defaultTone } from "@/services/email/drafts";
 
 export const metadata: Metadata = { title: "Lead" };
 
@@ -94,10 +98,13 @@ const Unknown = () => <span className="text-muted-foreground">Unknown</span>;
 async function LeadView({ params, searchParams }: Props) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const ctx = await requireMember("data.view");
-  const lead = await getLeadDetail(ctx, id).catch((error) => {
-    if (error instanceof AppError && error.kind === "not_found") notFound();
-    throw error;
-  });
+  const [lead, tone] = await Promise.all([
+    getLeadDetail(ctx, id).catch((error) => {
+      if (error instanceof AppError && error.kind === "not_found") notFound();
+      throw error;
+    }),
+    defaultTone(ctx),
+  ]);
   const canWrite = ctx.can("leads.write");
   const flash =
     query.created === "1"
@@ -111,7 +118,7 @@ async function LeadView({ params, searchParams }: Props) {
   return (
     <div className="grid gap-6" data-lead-id={lead.id}>
       {flash ? <FlashToast {...flash} /> : null}
-      <JobPoller active={!!lead.activeJob} />
+      <JobPoller active={!!lead.activeJob || !!lead.draftJob} />
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid min-w-0 gap-1.5">
           <h1 className="text-2xl font-semibold tracking-tight break-words">{lead.fullName}</h1>
@@ -167,7 +174,7 @@ async function LeadView({ params, searchParams }: Props) {
           <CompanyCard lead={lead} />
           <ResearchCard lead={lead} />
           <CrmCard lead={lead} />
-          <EmailsCard lead={lead} />
+          <EmailsCard lead={lead} ctx={ctx} tone={tone} />
           <MeetingsCard lead={lead} />
           <UsageCard lead={lead} />
         </div>
@@ -481,30 +488,48 @@ function CrmCard({ lead }: { lead: LeadDetail }) {
   );
 }
 
-function EmailsCard({ lead }: { lead: LeadDetail }) {
+function EmailsCard({ lead, ctx, tone }: { lead: LeadDetail; ctx: Ctx; tone: Tone }) {
+  const canDraft = ctx.can("ai.run") && !lead.archivedAt;
   return (
-    <Card>
+    <Card data-testid="emails">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Mail className="size-4" aria-hidden />
           Emails
         </CardTitle>
+        <CardDescription>Drafted by AI, sent only after a person approves them.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {lead.drafts.length ? (
-          <ul className="grid gap-2 text-sm">
-            {lead.drafts.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-2">
-                <span className="truncate">{d.subject}</span>
-                <Badge variant="outline">{d.status.replace(/_/g, " ")}</Badge>
-              </li>
-            ))}
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm">
+            {lead.drafts.map((d) => {
+              const meta = draftStatusMeta(d.status, d.deliveryProvider);
+              return (
+                <li key={d.id} className="flex items-center justify-between gap-2">
+                  <Link
+                    href={`/app/email?draft=${d.id}`}
+                    className="min-w-0 truncate underline-offset-4 hover:underline"
+                  >
+                    {d.subject}
+                  </Link>
+                  <Badge variant={meta.variant} className="shrink-0">
+                    {meta.label}
+                  </Badge>
+                </li>
+              );
+            })}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            No email drafts. AI drafting with human approval arrives in milestone M6.
-          </p>
+          <p className="text-sm text-muted-foreground">No email drafts yet.</p>
         )}
+        {lead.draftJob ? (
+          <p className="flex items-center gap-2 text-sm" role="status">
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            Drafting an email…
+          </p>
+        ) : canDraft ? (
+          <DraftRequest leadId={lead.id} defaultTone={tone} running={false} />
+        ) : null}
       </CardContent>
     </Card>
   );

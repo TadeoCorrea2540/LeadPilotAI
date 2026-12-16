@@ -4,12 +4,17 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ProfileForm, WorkspaceNameForm } from "@/features/settings/settings-forms";
+import {
+  EmailSettingsForm,
+  ProfileForm,
+  WorkspaceNameForm,
+} from "@/features/settings/settings-forms";
 import { requireMember } from "@/lib/auth/session";
 import { ROLE_LABELS, isRole } from "@/lib/auth/permissions";
+import { getEmailSettings } from "@/services/email/drafts";
 import { getProfile } from "@/services/workspace/profile";
 import { listMembers } from "@/services/workspace/workspaces";
-import { renameWorkspaceAction, updateProfileAction } from "./actions";
+import { renameWorkspaceAction, updateEmailSettingsAction, updateProfileAction } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -26,7 +31,11 @@ export default function SettingsPage() {
 
 async function SettingsContent() {
   const ctx = await requireMember("viewer");
-  const [profile, members] = await Promise.all([getProfile(ctx), listMembers(ctx)]);
+  const [profile, members, email] = await Promise.all([
+    getProfile(ctx),
+    listMembers(ctx),
+    getEmailSettings(ctx),
+  ]);
   return (
     <div className="grid max-w-3xl gap-6">
       <Card>
@@ -64,6 +73,25 @@ async function SettingsContent() {
           <WorkspaceNameForm
             action={renameWorkspaceAction}
             name={ctx.workspace.name}
+            canEdit={ctx.can("workspace.manage")}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Email drafting</h2>
+          </CardTitle>
+          <CardDescription>
+            What AI drafts may say about your product, and the tone they start in.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <EmailSettingsForm
+            action={updateEmailSettingsAction}
+            offering={email.offering}
+            defaultTone={email.defaultTone}
             canEdit={ctx.can("workspace.manage")}
           />
         </CardContent>

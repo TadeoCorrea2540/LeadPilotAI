@@ -8,6 +8,7 @@ export type WorkflowKey =
   | "research_qualification"
   | "crm_sync"
   | "email_generation"
+  | "email_delivery"
   | "appointment_scheduling"
   | "gmail_ingestion"
   | "error_recovery";

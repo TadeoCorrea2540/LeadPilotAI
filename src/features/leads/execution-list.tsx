@@ -40,6 +40,7 @@ const WORKFLOW_LABEL: Record<string, string> = {
   lead_ingestion: "Lead ingestion",
   crm_sync: "CRM sync",
   email_generation: "Email generation",
+  email_delivery: "Email delivery",
   appointment_scheduling: "Appointment scheduling",
 };
 

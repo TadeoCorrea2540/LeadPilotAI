@@ -15,7 +15,7 @@ import {
 import { serverEnv } from "@/lib/env/server";
 import { emailDomain } from "@/lib/leads/normalize";
 import type { Json } from "@/types/database.types";
-import { recordAiUsage } from "@/services/ai/usage";
+import { generateWithUsage } from "@/services/ai/usage";
 import { ExecutionRecorder } from "@/services/jobs/execution";
 import { PermanentJobError, type JobHandler } from "@/services/jobs/types";
 
@@ -154,8 +154,10 @@ export const qualifyLeadHandler: JobHandler = async (db, job, deps) => {
       detail.provider = provider.name;
       detail.promptVersion = PROMPT_VERSION;
       detail.simulated = provider.simulated;
-      try {
-        const r = await provider.generateStructured({
+      const r = await generateWithUsage(
+        db,
+        provider,
+        {
           task: "qualification",
           schema: qualificationOutputSchema,
           system: SYSTEM_PROMPT,
@@ -164,48 +166,15 @@ export const qualifyLeadHandler: JobHandler = async (db, job, deps) => {
           maxTokens: 8000,
           effort: "medium",
           simulate: () => simulateQualification(input),
-        });
-        detail.model = r.model;
-        detail.latencyMs = r.latencyMs;
-        await recordAiUsage(db, {
-          workspaceId: ws,
-          provider: r.provider,
-          model: r.model,
-          task: "qualification",
-          usage: r.usage,
-          latencyMs: r.latencyMs,
-          success: true,
-          simulated: r.simulated,
-          leadId,
-          correlationId: job.correlation_id,
-          createdBy: job.created_by,
-        });
-        return r;
-      } catch (error) {
-        if (error instanceof AiError) {
-          detail.errorCode = error.code;
-          await recordAiUsage(db, {
-            workspaceId: ws,
-            provider: error.details.provider,
-            model: error.details.model,
-            task: "qualification",
-            usage: error.details.usage ?? {
-              inputTokens: 0,
-              outputTokens: 0,
-              cacheReadTokens: 0,
-              cacheWriteTokens: 0,
-            },
-            latencyMs: error.details.latencyMs,
-            success: false,
-            errorCode: error.code,
-            simulated: provider.simulated,
-            leadId,
-            correlationId: job.correlation_id,
-            createdBy: job.created_by,
-          });
-        }
+        },
+        { workspaceId: ws, leadId, correlationId: job.correlation_id, createdBy: job.created_by },
+      ).catch((error: unknown) => {
+        if (error instanceof AiError) detail.errorCode = error.code;
         throw error;
-      }
+      });
+      detail.model = r.model;
+      detail.latencyMs = r.latencyMs;
+      return r;
     });
 
     const assessment = await exec.step("compute_score", "decision", (detail) => {
@@ -244,9 +213,9 @@ export const qualifyLeadHandler: JobHandler = async (db, job, deps) => {
       if (error) throw error;
     });
 
-    const status = assessment.needsReview ? "needs_review" : "succeeded";
-    await exec.finish(status);
-    return { status, summary: `Score ${assessment.total} (${assessment.label})` };
+    // "Needs review" is a property of the lead and its execution; the job itself succeeded.
+    await exec.finish(assessment.needsReview ? "needs_review" : "succeeded");
+    return { status: "succeeded", summary: `Score ${assessment.total} (${assessment.label})` };
   } catch (error) {
     const message =
       error instanceof AiError || error instanceof PermanentJobError

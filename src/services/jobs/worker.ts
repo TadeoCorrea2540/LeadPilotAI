@@ -4,11 +4,49 @@ import { AiError } from "@/lib/ai/errors";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { DbClient } from "@/lib/supabase/server";
+import { generateDraftHandler, sendEmailHandler } from "@/services/email/handlers";
 import { qualifyLeadHandler } from "@/services/qualification/handler";
 import { PermanentJobError, type Job, type JobDeps, type JobHandler } from "./types";
 
-const HANDLERS: Record<string, JobHandler> = {
-  "lead.qualify": qualifyLeadHandler,
+type HandlerSpec = {
+  run: JobHandler;
+  /** Human name used in failure notifications. */
+  label: string;
+  /** Transient errors are retried with backoff. Never for external sends. */
+  retryTransient: boolean;
+  /** Mark the job's lead needs_review when the job ultimately fails. */
+  flagLeadOnFailure: boolean;
+  link: (job: Job) => string;
+};
+
+const leadLink = (job: Job) => (job.lead_id ? `/app/leads/${job.lead_id}` : "/app/activity");
+const draftLink = (job: Job) => {
+  const draftId = (job.payload as { draftId?: unknown } | null)?.draftId;
+  return typeof draftId === "string" ? `/app/email?draft=${draftId}` : leadLink(job);
+};
+
+const HANDLERS: Record<string, HandlerSpec> = {
+  "lead.qualify": {
+    run: qualifyLeadHandler,
+    label: "Lead qualification",
+    retryTransient: true,
+    flagLeadOnFailure: true,
+    link: leadLink,
+  },
+  "ai.email_draft": {
+    run: generateDraftHandler,
+    label: "Email draft",
+    retryTransient: true,
+    flagLeadOnFailure: false,
+    link: leadLink,
+  },
+  "email.send": {
+    run: sendEmailHandler,
+    label: "Email send",
+    retryTransient: false,
+    flagLeadOnFailure: false,
+    link: draftLink,
+  },
 };
 
 /** Exponential backoff for transient failures: 60s, 120s, 240s, … capped at 1h. */
@@ -18,15 +56,20 @@ export function retryDelaySeconds(attempt: number): number {
 
 const WORKER_ID = `inline-${randomUUID().slice(0, 8)}`;
 
-async function notifyCreator(db: DbClient, job: Job, title: string, body: string) {
+async function notifyCreator(
+  db: DbClient,
+  job: Job,
+  type: string,
+  note: { title: string; body: string; link: string },
+) {
   if (!job.created_by) return;
   const { error } = await db.from("notifications").insert({
     workspace_id: job.workspace_id,
     user_id: job.created_by,
-    type: "job.failed",
-    title,
-    body: body.slice(0, 1000),
-    link: job.lead_id ? `/app/leads/${job.lead_id}` : "/app/activity",
+    type,
+    title: note.title.slice(0, 200),
+    body: note.body.slice(0, 1000),
+    link: note.link,
   });
   if (error) logger.error("notification.insert_failed", { code: error.code });
 }
@@ -39,7 +82,7 @@ async function flagLead(db: DbClient, job: Job) {
 
 /** Runs a claimed job and settles its status. Never throws. */
 async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["status"]> {
-  const handler = HANDLERS[job.type];
+  const spec = HANDLERS[job.type];
   const settle = async (patch: Partial<Job>) => {
     const { error } = await db
       .from("automation_jobs")
@@ -48,7 +91,7 @@ async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["stat
     if (error) logger.error("job.settle_failed", { code: error.code, jobId: job.id });
   };
 
-  if (!handler) {
+  if (!spec) {
     await settle({
       status: "failed",
       last_error: `Unknown job type ${job.type}`,
@@ -58,13 +101,24 @@ async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["stat
   }
 
   try {
-    const outcome = await handler(db, job, deps);
-    await settle({ status: "succeeded", last_error: null, finished_at: new Date().toISOString() });
-    logger.info("job.succeeded", { jobId: job.id, type: job.type, outcome: outcome.status });
-    return "succeeded";
+    const outcome = await spec.run(db, job, deps);
+    await settle({
+      status: outcome.status,
+      last_error: outcome.status === "needs_review" ? (outcome.summary ?? null) : null,
+      finished_at: new Date().toISOString(),
+    });
+    if (outcome.notify) {
+      await notifyCreator(db, job, `job.${outcome.status}`, {
+        link: spec.link(job),
+        ...outcome.notify,
+      });
+    }
+    logger.info("job.finished", { jobId: job.id, type: job.type, status: outcome.status });
+    return outcome.status;
   } catch (error) {
     const permanent = error instanceof PermanentJobError;
-    const transient = !permanent && (error instanceof AiError ? error.transient : true);
+    const transient =
+      spec.retryTransient && !permanent && (error instanceof AiError ? error.transient : true);
     const message = (error instanceof Error ? error.message : "Job failed").slice(0, 1000);
     logger.warn("job.failed", { jobId: job.id, type: job.type, attempt: job.attempts, transient });
 
@@ -78,15 +132,14 @@ async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["stat
     }
     const status = transient ? "dead" : "failed";
     await settle({ status, last_error: message, finished_at: new Date().toISOString() });
-    if (!permanent || error.flagLead) await flagLead(db, job);
-    await notifyCreator(
-      db,
-      job,
-      "Lead qualification needs review",
-      transient
-        ? `Qualification failed ${job.attempts} times and was stopped: ${message}`
-        : `Qualification could not complete: ${message}`,
-    );
+    if (spec.flagLeadOnFailure && (!permanent || error.flagLead)) await flagLead(db, job);
+    await notifyCreator(db, job, "job.failed", {
+      title: `${spec.label} needs review`,
+      body: transient
+        ? `${spec.label} failed ${job.attempts} times and was stopped: ${message}`
+        : `${spec.label} could not complete: ${message}`,
+      link: spec.link(job),
+    });
     return status;
   }
 }

@@ -97,7 +97,13 @@ export type LeadDetail = {
     reason: string | null;
     createdAt: string;
   }[];
-  drafts: { id: string; subject: string; status: string; createdAt: string }[];
+  drafts: {
+    id: string;
+    subject: string;
+    status: string;
+    deliveryProvider: string | null;
+    createdAt: string;
+  }[];
   appointments: { id: string; title: string; startsAt: string; status: string; provider: string }[];
   executions: ExecutionView[];
   usage: {
@@ -115,6 +121,8 @@ export type LeadDetail = {
     createdAt: string;
   }[];
   activeJob: { id: string; status: string; attempts: number; lastError: string | null } | null;
+  /** An email draft being generated for this lead. */
+  draftJob: { id: string } | null;
 };
 
 const strings = (v: unknown): string[] =>
@@ -162,7 +170,7 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
         .limit(50),
       db
         .from("email_drafts")
-        .select("id, subject, status, created_at")
+        .select("id, subject, status, delivery_provider, created_at")
         .eq("workspace_id", ws)
         .eq("lead_id", leadId)
         .order("created_at", { ascending: false })
@@ -194,13 +202,13 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
         .limit(20),
       db
         .from("automation_jobs")
-        .select("id, status, attempts, last_error")
+        .select("id, type, status, attempts, last_error")
         .eq("workspace_id", ws)
         .eq("lead_id", leadId)
-        .eq("type", "lead.qualify")
+        .in("type", ["lead.qualify", "ai.email_draft"])
         .in("status", ["queued", "running"])
         .order("created_at", { ascending: false })
-        .limit(1),
+        .limit(10),
       lead.company_id
         ? db
             .from("research_sources")
@@ -232,6 +240,9 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
     ? await db.from("profiles").select("id, display_name").in("id", authorIds)
     : { data: [] };
   const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
+
+  const qualifyJob = jobs.data?.find((j) => j.type === "lead.qualify");
+  const draftJob = jobs.data?.find((j) => j.type === "ai.email_draft");
 
   const c = lead.company;
   return {
@@ -316,6 +327,7 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
       id: d.id,
       subject: d.subject,
       status: d.status,
+      deliveryProvider: d.delivery_provider,
       createdAt: d.created_at,
     })),
     appointments: (appointments.data ?? []).map((a) => ({
@@ -360,13 +372,14 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
       isSimulated: u.is_simulated,
       createdAt: u.created_at,
     })),
-    activeJob: jobs.data?.[0]
+    activeJob: qualifyJob
       ? {
-          id: jobs.data[0].id,
-          status: jobs.data[0].status,
-          attempts: jobs.data[0].attempts,
-          lastError: jobs.data[0].last_error,
+          id: qualifyJob.id,
+          status: qualifyJob.status,
+          attempts: qualifyJob.attempts,
+          lastError: qualifyJob.last_error,
         }
       : null,
+    draftJob: draftJob ? { id: draftJob.id } : null,
   };
 }

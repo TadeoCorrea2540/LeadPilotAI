@@ -24,6 +24,13 @@ const optionalUrl = optionalString.pipe(z.url().optional());
 const bool = (fallback: boolean) =>
   optionalString.pipe(z.stringbool().optional()).transform((v) => v ?? fallback);
 
+/** An enum whose blank value (`KEY=` in an env file) means the default. */
+const choice = <const T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) =>
+  optionalString.pipe(z.enum(values).optional()).transform((v) => v ?? fallback);
+
+/** A non-empty string whose blank value means the default. */
+const withDefault = (fallback: string) => optionalString.transform((v) => v ?? fallback);
+
 const csv = optionalString.transform((v) =>
   v
     ? v
@@ -40,26 +47,27 @@ export const publicEnvSchema = z.object({
 });
 
 export const serverEnvSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  NODE_ENV: choice(["development", "test", "production"], "development"),
+  LOG_LEVEL: choice(["debug", "info", "warn", "error"], "info"),
 
   // Supabase (server only)
   SUPABASE_SECRET_KEY: optionalString,
 
   // AI provider
-  AI_PROVIDER: z.enum(["fixture", "anthropic", "openai"]).default("fixture"),
+  AI_PROVIDER: choice(["fixture", "anthropic", "openai"], "fixture"),
   ANTHROPIC_API_KEY: optionalString,
   OPENAI_API_KEY: optionalString,
-  AI_MODEL_QUALIFY: z.string().min(1).default("claude-haiku-5-5"),
-  AI_MODEL_RESEARCH: z.string().min(1).default("claude-opus-5-5"),
-  AI_MODEL_AGENT: z.string().min(1).default("claude-opus-5-5"),
+  AI_MODEL_QUALIFY: withDefault("claude-haiku-5-5"),
+  AI_MODEL_RESEARCH: withDefault("claude-opus-5-5"),
+  AI_MODEL_AGENT: withDefault("claude-opus-5-5"),
+  AI_MODEL_DRAFT: withDefault("claude-opus-5-5"),
   AI_PRICING_JSON: optionalString,
 
   // Company research
-  RESEARCH_PROVIDER: z.enum(["fixture", "fetch", "none"]).default("fixture"),
+  RESEARCH_PROVIDER: choice(["fixture", "fetch", "none"], "fixture"),
 
   // Orchestration
-  ORCHESTRATOR_DRIVER: z.enum(["inline", "n8n"]).default("inline"),
+  ORCHESTRATOR_DRIVER: choice(["inline", "n8n"], "inline"),
   N8N_WEBHOOK_BASE_URL: optionalUrl,
   APP_TO_N8N_SECRET: optionalSecret,
   N8N_TO_APP_SECRET: optionalSecret,
@@ -78,7 +86,9 @@ export const serverEnvSchema = z.object({
   GMAIL_INGEST_LABEL: optionalString,
   GOOGLE_CALENDAR_ID: optionalString,
 
-  // Email safety: live sends are only allowed to these recipient domains.
+  // Email delivery: simulated unless explicitly switched to gmail (needs the
+  // Google credentials above). Live sends only go to these recipient domains.
+  EMAIL_DELIVERY: choice(["simulated", "gmail"], "simulated"),
   EMAIL_ALLOWED_RECIPIENT_DOMAINS: csv,
 
   // Demo mode

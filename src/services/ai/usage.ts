@@ -1,7 +1,15 @@
 import "server-only";
 import { serverEnv } from "@/lib/env/server";
 import { estimateCost } from "@/lib/ai/pricing";
-import type { AiProviderName, AiTask, AiUsage } from "@/lib/ai/types";
+import { AiError, ZERO_USAGE } from "@/lib/ai/errors";
+import type {
+  AiProvider,
+  AiProviderName,
+  AiTask,
+  AiUsage,
+  StructuredRequest,
+  StructuredResult,
+} from "@/lib/ai/types";
 import { logger } from "@/lib/logger";
 import type { DbClient } from "@/lib/supabase/server";
 
@@ -46,4 +54,50 @@ export async function recordAiUsage(db: DbClient, r: UsageRecord): Promise<void>
     created_by: r.createdBy ?? null,
   });
   if (error) logger.error("ai_usage.insert_failed", { code: error.code, task: r.task });
+}
+
+/**
+ * Runs one structured AI call and records its usage row — on success and on
+ * failure (with whatever tokens the provider reported).
+ */
+export async function generateWithUsage<T>(
+  db: DbClient,
+  provider: AiProvider,
+  request: StructuredRequest<T>,
+  meta: {
+    workspaceId: string;
+    leadId?: string | null;
+    correlationId?: string | null;
+    createdBy?: string | null;
+  },
+): Promise<StructuredResult<T>> {
+  try {
+    const r = await provider.generateStructured(request);
+    await recordAiUsage(db, {
+      ...meta,
+      provider: r.provider,
+      model: r.model,
+      task: request.task,
+      usage: r.usage,
+      latencyMs: r.latencyMs,
+      success: true,
+      simulated: r.simulated,
+    });
+    return r;
+  } catch (error) {
+    if (error instanceof AiError) {
+      await recordAiUsage(db, {
+        ...meta,
+        provider: error.details.provider,
+        model: error.details.model,
+        task: request.task,
+        usage: error.details.usage ?? ZERO_USAGE,
+        latencyMs: error.details.latencyMs,
+        success: false,
+        errorCode: error.code,
+        simulated: provider.simulated,
+      });
+    }
+    throw error;
+  }
 }

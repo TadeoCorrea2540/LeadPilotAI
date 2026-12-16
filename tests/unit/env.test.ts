@@ -19,6 +19,18 @@ describe("serverEnvSchema", () => {
     expect(env.HUBSPOT_ACCESS_TOKEN).toBeUndefined();
   });
 
+  it("treats blank choices and model ids as their defaults", () => {
+    const env = serverEnvSchema.parse({
+      EMAIL_DELIVERY: "",
+      AI_PROVIDER: " ",
+      AI_MODEL_DRAFT: "",
+    });
+    expect(env.EMAIL_DELIVERY).toBe("simulated");
+    expect(env.AI_PROVIDER).toBe("fixture");
+    expect(env.AI_MODEL_DRAFT).toBe("claude-opus-5-5");
+    expect(serverEnvSchema.safeParse({ EMAIL_DELIVERY: "smtp" }).success).toBe(false);
+  });
+
   it("rejects short shared secrets", () => {
     const result = serverEnvSchema.safeParse({ LEAD_WEBHOOK_SECRET: "too-short" });
     expect(result.success).toBe(false);

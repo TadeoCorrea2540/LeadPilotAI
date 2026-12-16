@@ -75,7 +75,7 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 - Retrieved web content is untrusted data: wrap it, never let it change instructions or tools.
 - Prompts are versioned files (`lib/ai/prompts/<task>/vN.ts`); store `prompt_version` + `model`.
 - Record an `ai_usage_events` row for every call (simulated calls: `is_simulated=true`, cost 0).
-- Model IDs come from env (`AI_MODEL_QUALIFY`, `AI_MODEL_RESEARCH`, `AI_MODEL_AGENT`); never hardcode in services.
+- Model IDs come from env (`AI_MODEL_QUALIFY`, `AI_MODEL_RESEARCH`, `AI_MODEL_AGENT`, `AI_MODEL_DRAFT`); never hardcode in services.
 
 ## Honesty rules (product)
 
@@ -87,7 +87,9 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 ## Safety rules (development)
 
 - Emails and calendar events are never created without explicit human approval in-app.
-  Never auto-retry them on ambiguous failure.
+  Never auto-retry them on ambiguous failure (→ `delivery_unknown`, a person resolves it).
+- Live email is opt-in (`EMAIL_DELIVERY=gmail`) and only to `EMAIL_ALLOWED_RECIPIENT_DOMAINS`;
+  drafts change only through RPCs (`edit_email_draft`, `approve_email_draft`, …) or the worker.
 - Ask the user before: destructive DB ops on non-local DBs, deployments, paid services,
   external communications, connecting MCP servers to production, git push.
 - Never commit `.env*` (except `.env.example`). Never put secrets in `NEXT_PUBLIC_*`.

@@ -1,3 +1,4 @@
+import { TONES } from "@/lib/email/tones";
 import { z } from "zod";
 
 /** Mirrors supabase/config.jsonc: minimum_password_length 8, letters_digits. */
@@ -32,6 +33,11 @@ export const resetPasswordSchema = z
 
 export const workspaceNameSchema = z.object({
   name: z.string().trim().min(1, "Enter a workspace name.").max(80, "Use at most 80 characters."),
+});
+
+export const emailSettingsSchema = z.object({
+  offering: z.string().trim().max(1000, "Use at most 1,000 characters."),
+  defaultTone: z.enum(TONES, "Choose a tone."),
 });
 
 export type FormState = {

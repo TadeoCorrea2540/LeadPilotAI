@@ -86,13 +86,17 @@ breakdown → draft → approve → simulated send → execution history), then 
 - Fixed along the way: stale demo cookie of a deleted anonymous user broke demo entry (now verified with `getUser()` and signed out locally); demo ids failed strict UUID validation (D34); select triggers showed no value; indeterminate checkbox showed a check; palette kept its query after a selection.
 - Deferred: live Anthropic run (needs the user's key in `.env.local`); retry jitter (M18); server-side table pagination (when needed).
 
-### M6. Email drafts & approvals
+### M6. Email drafts & approvals ✅ (2026-12-15)
 
-- [ ] Draft generation service (4 tones), fabricated-claim checks (no unsupported numbers/claims vs. inputs)
-- [ ] Email Center tabs (Pending/Approved/Sent/Rejected/Failed), editor, regenerate, lead context panel
-- [ ] Approve/reject/send with binding (version+hash+recipient); edit invalidates approval; immutable audit
-- [ ] Gmail adapter: live (server-side, allow-listed recipients) + simulated delivery
-- **Accept:** cannot send unapproved or edited-after-approval drafts (unit + integration); demo send is visibly simulated; ambiguous send failure → needs_review, not retried.
+- [x] Draft generation service (4 tones: professional, friendly, concise, consultative), prompt `email/v1`, placeholders for names (the model never sees them), fabricated-claim checks (unsupported numbers, claims, links, citations, unfilled placeholders block approval)
+- [x] Email Center tabs (Pending/Approved/Sent/Rejected/Failed), editor, regenerate with tone choice, lead context panel, history; lead page Emails card with "Draft email"; Settings → Email drafting (offering + default tone)
+- [x] Approve/reject/send with binding (version+hash+recipient) checked by `request_email_send` and again by the worker; edit or regenerate revokes the approval; drafts writable only through RPCs/service role; append-only approvals + audit log
+- [x] Email delivery adapter: Gmail live (opt-in `EMAIL_DELIVERY=gmail`, allow-listed recipient domains, refuses when misconfigured) + simulated (always in demo); send rate limit 20/hour/workspace
+- [x] Ambiguous send outcome → draft `delivery_unknown`, job `needs_review`, never retried (also when the job goes stale); a person resolves it as sent / not sent
+- **Accept:** ✔ unapproved, edited-after-approval, recipient-changed and tampered drafts cannot be sent (unit + integration). ✔ Demo sends say "Sent (simulated)" and "Nothing was transmitted" (E2E at 4 viewports). ✔ Ambiguous failure → `needs_review`, not resent by the cron drain or a re-run (integration).
+- **Result:** 254 unit ✔ · 107 integration ✔ · 68 E2E ✔ · build ✔ · browser-checked 390/768/1440/1920, light + dark.
+- Fixed along the way: blank env values (`KEY=`) for enums/model ids now mean the default instead of failing validation; seeded fixture model names match the runtime ones.
+- Deferred: live Gmail run (needs Google OAuth credentials and test recipients, M16 setup); pending-approval badge in the nav (M8 dashboard counts it); per-message idempotency at Gmail (not supported by the API; covered by `delivery_unknown`).
 
 ### M7. Workflow visualization
 
