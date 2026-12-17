@@ -95,6 +95,9 @@ export type LeadDetail = {
     fromStage: string | null;
     toStage: string;
     reason: string | null;
+    /** Who moved it; null for seeded sample history. */
+    actor: string | null;
+    isYou: boolean;
     createdAt: string;
   }[];
   drafts: {
@@ -234,7 +237,12 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
   }
 
   const authorIds = [
-    ...new Set((notes.data ?? []).map((n) => n.author_id).filter((x): x is string => !!x)),
+    ...new Set(
+      [
+        ...(notes.data ?? []).map((n) => n.author_id),
+        ...(events.data ?? []).map((e) => e.actor_id),
+      ].filter((x): x is string => !!x),
+    ),
   ];
   const { data: profiles } = authorIds.length
     ? await db.from("profiles").select("id, display_name").in("id", authorIds)
@@ -321,6 +329,8 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
       fromStage: e.from_stage,
       toStage: e.to_stage,
       reason: e.reason,
+      actor: e.actor_id ? (names.get(e.actor_id) ?? "A workspace member") : null,
+      isYou: e.actor_id === ctx.user.id,
       createdAt: e.created_at,
     })),
     drafts: (drafts.data ?? []).map((d) => ({

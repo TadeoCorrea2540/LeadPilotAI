@@ -120,10 +120,18 @@ breakdown → draft → approve → simulated send → execution history), then 
 - Fixed along the way: an average of 2 scored leads was compared with last period (averages now need 5+ in both periods); y-axis ran to 4 for a maximum of 1 (round ticks computed from the data).
 - Deferred: per-workspace "since" date for comparisons uses the earliest lead (the demo's 44 days of sample data only compare at 7 days); KPI sparklines (not needed with the acquisition chart above); server-side aggregation (RPC) if a workspace outgrows the 10,000-row read, which the page flags.
 
-### M9. Pipeline
+### M9. Pipeline ✅ (2026-12-17)
 
-- [ ] Kanban 7 stages, drag + keyboard move, counts & stats, `move_lead_stage` RPC, history in timeline
-- **Accept:** viewer cannot move; stage events auditable; qualification label independent of stage.
+- [x] Kanban with the 7 stages (New → Lost), per-column counts, cards with AI label, score and time in stage; hottest leads on top
+- [x] Three ways to move: drag by the card's handle, keyboard (Space, ←/→ jump a column, Space; screen-reader announcements), and a "Move to…" menu (touch and fallback); optimistic update with an 8-second Undo
+- [x] Moving to Lost asks for an optional reason (≤ 500 chars); the reason shows in the timeline
+- [x] `move_lead_stage` v2: stale boards can't overwrite someone else's move (expected stage → 40001, the board refreshes), every move also writes `audit_logs` in the same transaction
+- [x] Stats: open, won/lost, win rate, median time to win (only leads with a recorded move to Won), stage changes in the last 7 days
+- [x] Lead timeline shows who moved the lead ("By you", a name, or "Sample data" for seeded history)
+- **Accept:** ✔ viewer cannot move (no handles or menus; RPC rejects with 42501; E2E with a viewer). ✔ Stage events auditable (pipeline_events + audit_logs, no direct writes — integration tests). ✔ Qualification label independent of stage (RPC test, unit test of the optimistic move, E2E checks the label after moves).
+- **Result:** 297 unit ✔ · 112 integration ✔ · 92 E2E ✔ · build ✔ · browser-checked 390/768/1440/1920, light + dark.
+- Fixed along the way: screen-reader text inside the horizontally scrolling board widened the whole page (scroll box is now `relative`); snap scrolling pushed the first column against the screen edge (scroll padding).
+- Deferred: ordering cards by hand inside a column (no rank column; cards sort by score); filters on the board; WIP limits.
 
 ### M10. Landing page
 

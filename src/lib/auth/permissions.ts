@@ -17,6 +17,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const PERMISSIONS = {
   "data.view": "viewer",
   "leads.write": "sales_operator",
+  "pipeline.move": "sales_operator",
   "ai.run": "sales_operator",
   "email.approve": "sales_operator",
   "meetings.book": "sales_operator",

@@ -12,6 +12,7 @@ import {
 const EXPECTED: Record<Permission, Record<Role, boolean>> = {
   "data.view": { owner: true, admin: true, sales_operator: true, viewer: true },
   "leads.write": { owner: true, admin: true, sales_operator: true, viewer: false },
+  "pipeline.move": { owner: true, admin: true, sales_operator: true, viewer: false },
   "ai.run": { owner: true, admin: true, sales_operator: true, viewer: false },
   "email.approve": { owner: true, admin: true, sales_operator: true, viewer: false },
   "meetings.book": { owner: true, admin: true, sales_operator: true, viewer: false },

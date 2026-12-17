@@ -1540,7 +1540,12 @@ export type Database = {
       };
       is_service_role: { Args: Record<PropertyKey, never>; Returns: boolean };
       move_lead_stage: {
-        Args: { p_lead_id: string; p_reason?: string; p_to_stage: string };
+        Args: {
+          p_expected_stage?: string;
+          p_lead_id: string;
+          p_reason?: string;
+          p_to_stage: string;
+        };
         Returns: {
           ai_score: number | null;
           archived_at: string | null;

@@ -648,7 +648,10 @@ function TimelineCard({ lead }: { lead: LeadDetail }) {
       id: `stage-${e.id}`,
       at: e.createdAt,
       title: `Stage: ${e.fromStage ? `${labelOf(STAGE_LABELS, e.fromStage)} → ` : ""}${labelOf(STAGE_LABELS, e.toStage)}`,
-      detail: e.reason,
+      // Seeded sample history has no actor; every real move records who made it.
+      detail: [e.isYou ? "By you" : e.actor ? `By ${e.actor}` : "Sample data", e.reason]
+        .filter(Boolean)
+        .join(" · "),
     })),
     ...lead.assessments.map((a) => ({
       id: `assessment-${a.id}`,
