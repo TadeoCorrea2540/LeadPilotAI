@@ -109,12 +109,16 @@ breakdown → draft → approve → simulated send → execution history), then 
 - Fixed along the way: links inside React Flow nodes were unclickable (nodes get `pointer-events: none` when inert); breadcrumbs showed raw keys (`email_generation`) and relied on CSS capitalization.
 - Deferred: per-node "last status across runs" for planned workflows comes from sample runs until M13–M18 implement them; n8n-driven runs (`driver = 'n8n'`) appear automatically once M13 records them.
 
-### M8. Dashboard overview
+### M8. Dashboard overview ✅ (2026-12-17)
 
-- [ ] KPI cards (6) with period deltas; date filters (7/30/90/custom)
-- [ ] Charts: acquisition over time, qualified vs not, sources, funnel, score distribution
-- [ ] Recent leads, AI recommendations, upcoming meetings, workflow activity, pending approvals, integration health
-- **Accept:** every number traceable to a query (analytics unit tests with fixtures); empty/loading/error states.
+- [x] KPI cards (6): total leads, qualified (Hot + Warm), average score, meetings booked (confirmed/rescheduled), workflows executed, pending email approvals (current); changes vs the previous period only when comparable (D49)
+- [x] Date filters: 7/30/90 days and a custom range (≤ 366 days), in the workspace time zone, one row above everything they scope; invalid ranges fall back to 30 days with a notice; period changes keep the current numbers on screen (dimmed) until the new ones load
+- [x] Charts: lead acquisition (per day/week/month), qualified vs not (thin segmented bar + figures), lead sources (ranked bars), conversion funnel (furthest stage reached, lost leads included), score distribution (60+ emphasized); every chart has a table view, which is also the screen-reader view
+- [x] Panels: needs a person (unclear sends, pending drafts, leads and runs needing review), AI recommendations (latest qualification's next step, simulated label), upcoming meetings, recent leads, workflow activity (links to the run's diagram), integration health (simulated never shown as Connected)
+- **Accept:** ✔ every number comes from a query over stored rows through pure functions (`src/lib/analytics/*`, 16 unit tests with fixtures: periods incl. DST, KPIs and comparisons, buckets, split, sources, funnel, bins, axis ticks). ✔ Loading skeletons per island, empty states per chart and panel, app error boundary.
+- **Result:** 284 unit ✔ · 107 integration ✔ · 84 E2E ✔ · build ✔ · browser-checked 390/768/1440/1920, light + dark.
+- Fixed along the way: an average of 2 scored leads was compared with last period (averages now need 5+ in both periods); y-axis ran to 4 for a maximum of 1 (round ticks computed from the data).
+- Deferred: per-workspace "since" date for comparisons uses the earliest lead (the demo's 44 days of sample data only compare at 7 days); KPI sparklines (not needed with the acquisition chart above); server-side aggregation (RPC) if a workspace outgrows the 10,000-row read, which the page flags.
 
 ### M9. Pipeline
 

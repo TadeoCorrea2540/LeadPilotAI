@@ -16,33 +16,6 @@ export async function createWorkspace(name: string): Promise<string> {
   return data;
 }
 
-export type WorkspaceOverview = { leads: number; companies: number; pendingApprovals: number };
-
-export async function getWorkspaceOverview(ctx: Ctx): Promise<WorkspaceOverview> {
-  const ws = ctx.workspace.id;
-  const count = (table: "leads" | "companies") =>
-    ctx.supabase
-      .from(table)
-      .select("id", { count: "exact", head: true })
-      .eq("workspace_id", ws)
-      .is("archived_at", null);
-  const [leads, companies, approvals] = await Promise.all([
-    count("leads"),
-    count("companies"),
-    ctx.supabase
-      .from("email_drafts")
-      .select("id", { count: "exact", head: true })
-      .eq("workspace_id", ws)
-      .eq("status", "pending_approval"),
-  ]);
-  for (const r of [leads, companies, approvals]) if (r.error) throw toAppError(r.error);
-  return {
-    leads: leads.count ?? 0,
-    companies: companies.count ?? 0,
-    pendingApprovals: approvals.count ?? 0,
-  };
-}
-
 export async function renameWorkspace(ctx: Ctx, name: string): Promise<void> {
   if (!ctx.can("workspace.manage")) {
     throw new AppError("forbidden", "Only admins can rename the workspace.");
