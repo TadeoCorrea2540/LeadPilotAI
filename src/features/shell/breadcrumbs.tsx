@@ -31,9 +31,7 @@ export function Breadcrumbs() {
                     <Link href={crumb.href}>{crumb.label}</Link>
                   </BreadcrumbLink>
                 ) : (
-                  <BreadcrumbPage className="truncate font-medium capitalize">
-                    {crumb.label}
-                  </BreadcrumbPage>
+                  <BreadcrumbPage className="truncate font-medium">{crumb.label}</BreadcrumbPage>
                 )}
               </BreadcrumbItem>
               {!last ? <BreadcrumbSeparator className="hidden md:inline-flex" /> : null}

@@ -3,25 +3,9 @@ import type { Json } from "@/types/database.types";
 import { logger } from "@/lib/logger";
 import type { DbClient } from "@/lib/supabase/server";
 
-export type WorkflowKey =
-  | "lead_ingestion"
-  | "research_qualification"
-  | "crm_sync"
-  | "email_generation"
-  | "email_delivery"
-  | "appointment_scheduling"
-  | "gmail_ingestion"
-  | "error_recovery";
+import type { StepType, WorkflowKey } from "@/lib/workflows/catalog";
 
-export type StepType =
-  | "trigger"
-  | "validation"
-  | "ai"
-  | "integration"
-  | "database"
-  | "decision"
-  | "notification"
-  | "wait";
+export type { StepType, WorkflowKey };
 
 export type ExecutionStatus = "succeeded" | "failed" | "needs_review" | "cancelled";
 

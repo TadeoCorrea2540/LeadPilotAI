@@ -98,12 +98,16 @@ breakdown → draft → approve → simulated send → execution history), then 
 - Fixed along the way: blank env values (`KEY=`) for enums/model ids now mean the default instead of failing validation; seeded fixture model names match the runtime ones.
 - Deferred: live Gmail run (needs Google OAuth credentials and test recipients, M16 setup); pending-approval badge in the nav (M8 dashboard counts it); per-message idempotency at Gmail (not supported by the API; covered by `delivery_unknown`).
 
-### M7. Workflow visualization
+### M7. Workflow visualization ✅ (2026-12-16)
 
-- [ ] Workflow catalog (A–G, D2) as typed graph metadata matching the n8n JSON
-- [ ] React Flow read-only diagrams with category styles; per-node last status
-- [ ] Execution history list, durations, success rate, error details
-- **Accept:** diagrams match `n8n/workflows/*.json` node lists (test); numbers come from stored executions.
+- [x] Workflow catalog (A–G, D2) as typed graph metadata (`src/lib/workflows/catalog.ts`): nodes with category, description, whether the app records them, and hand-offs between workflows; implementation status per workflow (runs in the app vs planned in a later milestone, sample runs only)
+- [x] React Flow read-only diagrams (no drag, pan, zoom, select or connect), snake layout that fits the width at full size (1 column at 390 px), category stripe + icon + label, per-node status of the selected run (default: latest), step averages, hand-off links; screen-reader step list
+- [x] `/app/workflows` overview (30-day runs, success rate, needs review, failed; per-workflow cards) and `/app/workflows/[key]` (stats, diagram, run history of the latest 50, run detail with step durations, errors and whitelisted facts such as provider, model, prompt version); lead page runs link to their diagram
+- [x] Demo seed aligned with what the app records (draft generation ends in `save_draft`, not a fake approval wait); delivery sample runs for sent drafts, drawn from a separate random stream so earlier demo data is unchanged
+- **Accept:** ✔ catalog nodes match the steps the app records (`exec.step(...)` calls, in order, with types), every seeded step, and the DB `workflow_key`/`step_type` constraints (unit). ✔ Numbers come from stored executions (`summarizeRuns`/`stepStats` unit-tested; pages read `workflow_executions` + `execution_events`). n8n JSON parity moves to M13 — `n8n/workflows/` is still empty (D43).
+- **Result:** 268 unit ✔ · 107 integration ✔ · 76 E2E ✔ · build ✔ · browser-checked 390/768/1440/1920, light + dark.
+- Fixed along the way: links inside React Flow nodes were unclickable (nodes get `pointer-events: none` when inert); breadcrumbs showed raw keys (`email_generation`) and relied on CSS capitalization.
+- Deferred: per-node "last status across runs" for planned workflows comes from sample runs until M13–M18 implement them; n8n-driven runs (`driver = 'n8n'`) appear automatically once M13 records them.
 
 ### M8. Dashboard overview
 
@@ -148,7 +152,7 @@ breakdown → draft → approve → simulated send → execution history), then 
 - [ ] Signed app→n8n webhooks; `/api/internal/*` callbacks with HMAC + replay + idempotency
 - [ ] n8n orchestrator driver; Docker Compose + import instructions
 - [!] Live creation/validation via n8n MCP — **blocked: no n8n MCP connected**; JSON validated by schema test + manual import
-- **Accept:** JSON imports into n8n 2.x; duplicate webhook delivery creates one lead; bad signature → 401.
+- **Accept:** JSON imports into n8n 2.x; each JSON's node list matches the catalog in `src/lib/workflows/catalog.ts` (test, moved here from M7 — D43); duplicate webhook delivery creates one lead; bad signature → 401.
 
 ### M14. HubSpot sync
 

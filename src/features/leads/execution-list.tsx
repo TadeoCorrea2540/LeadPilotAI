@@ -1,5 +1,7 @@
 import { CircleCheck, CircleDashed, CircleX, Loader2, MinusCircle } from "lucide-react";
+import Link from "next/link";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { stepLabel, workflowName } from "@/lib/workflows/catalog";
 import { cn } from "@/lib/utils";
 
 export type ExecutionItem = {
@@ -35,21 +37,6 @@ const STEP_ICON = {
   running: Loader2,
 } as const;
 
-const WORKFLOW_LABEL: Record<string, string> = {
-  research_qualification: "Research & qualification",
-  lead_ingestion: "Lead ingestion",
-  crm_sync: "CRM sync",
-  email_generation: "Email generation",
-  email_delivery: "Email delivery",
-  appointment_scheduling: "Appointment scheduling",
-};
-
-const stepLabel = (key: string) =>
-  key
-    .replace(/_/g, " ")
-    .replace(/^\w/, (c) => c.toUpperCase())
-    .replace(/\b(ai|crm)\b/gi, (w) => w.toUpperCase());
-
 const timeFmt = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 export function ExecutionList({ executions }: { executions: ExecutionItem[] }) {
@@ -65,9 +52,12 @@ export function ExecutionList({ executions }: { executions: ExecutionItem[] }) {
         return (
           <li key={e.id} className="grid gap-2" data-execution={e.status}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium">
-                {WORKFLOW_LABEL[e.workflowKey] ?? stepLabel(e.workflowKey)}
-              </span>
+              <Link
+                href={`/app/workflows/${e.workflowKey}?run=${e.id}`}
+                className="font-medium underline-offset-4 hover:underline"
+              >
+                {workflowName(e.workflowKey)}
+              </Link>
               <Badge variant={status.variant} dot>
                 {status.label}
               </Badge>
@@ -93,7 +83,7 @@ export function ExecutionList({ executions }: { executions: ExecutionItem[] }) {
                         ev.status === "skipped" && "text-muted-foreground",
                       )}
                     />
-                    <span>{stepLabel(ev.stepKey)}</span>
+                    <span>{stepLabel(e.workflowKey, ev.stepKey)}</span>
                     <span className="sr-only">{ev.status}</span>
                     <span className="ml-auto text-muted-foreground tabular-nums">
                       {ev.status === "skipped"

@@ -11,6 +11,7 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import { WORKFLOWS } from "@/lib/workflows/catalog";
 
 export type NavItem = {
   href: string;
@@ -108,12 +109,18 @@ export type Crumb = { label: string; href?: string };
 
 /** Breadcrumbs for an app pathname: workspace root, section, then sub-pages. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SEGMENT_LABELS: Record<string, string> = { new: "New", edit: "Edit" };
+const SEGMENT_LABELS: Record<string, string> = {
+  new: "New",
+  edit: "Edit",
+  ...Object.fromEntries(WORKFLOWS.map((w) => [w.key, w.name])),
+};
 
 /** Readable crumb for a path segment: record ids become "Details". */
 function segmentLabel(segment: string): string {
   if (UUID.test(segment)) return "Details";
-  return SEGMENT_LABELS[segment] ?? segment.replace(/[-_]+/g, " ");
+  return (
+    SEGMENT_LABELS[segment] ?? segment.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase())
+  );
 }
 
 export function breadcrumbsFor(pathname: string): Crumb[] {

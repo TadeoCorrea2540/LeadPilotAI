@@ -253,3 +253,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* React Flow (workflow diagrams): library defaults mapped to the theme tokens. */
+.workflow-diagram .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--border-strong);
+  --xy-edge-stroke-width: 1.5;
+  --xy-attribution-background-color: transparent;
+}
+.workflow-diagram .react-flow__attribution a {
+  color: var(--muted-foreground);
+}
+.workflow-diagram .react-flow__node {
+  cursor: default;
+}
+/* Nodes are inert (React Flow sets pointer-events: none); their links stay clickable. */
+.workflow-diagram .react-flow__node a {
+  pointer-events: auto;
+}

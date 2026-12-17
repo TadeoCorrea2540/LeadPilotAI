@@ -52,7 +52,12 @@ describe("breadcrumbsFor", () => {
     expect(breadcrumbsFor("/app/settings/team-members")).toEqual([
       { label: "Overview", href: "/app" },
       { label: "Settings", href: "/app/settings" },
-      { label: "team members" },
+      { label: "Team members" },
+    ]);
+    expect(breadcrumbsFor("/app/workflows/email_generation")).toEqual([
+      { label: "Overview", href: "/app" },
+      { label: "Workflows", href: "/app/workflows" },
+      { label: "Email draft generation" },
     ]);
   });
 

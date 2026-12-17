@@ -344,8 +344,9 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 - Correlation: `correlation_id` generated at ingress, propagated in headers to n8n and back,
   logged on every event.
 
-**Workflows** (definitions in `n8n/workflows/`, mirrored as typed graph metadata in
-`src/lib/integrations/n8n/catalog.ts` for the React Flow page):
+**Workflows** (typed graph metadata in `src/lib/workflows/catalog.ts` drives the React Flow
+page and step labels; a test checks it against the steps the app records and the demo seed;
+the n8n JSON in `n8n/workflows/` (M13) will be checked against it too):
 
 | Key | Workflow                 | Trigger                                   | External side effects                                              |
 | --- | ------------------------ | ----------------------------------------- | ------------------------------------------------------------------ |
@@ -475,3 +476,9 @@ no sending, no booking, no workflow edits. Tool results are treated as data.
 | D40 | 2026-12-15 | Live Gmail is opt-in (`EMAIL_DELIVERY=gmail`) with an allow-list; misconfigured → refuse, never fall back to simulated                                                           | Development sends go only to test recipients; a user never sees a simulated send they expected to be real           |
 | D41 | 2026-12-15 | `AI_MODEL_DRAFT` defaults to `claude-opus-5-5` (medium effort)                                                                                                                   | Writing quality matters most here; volume is low (one draft per lead)                                               |
 | D42 | 2026-12-15 | Send rate limit 20/hour/workspace (errcode 54000); users can't insert `email.send` jobs                                                                                          | Prevents bulk or scripted sending; only the approval RPC enqueues a send                                            |
+| D43 | 2026-12-16 | The workflow catalog is the source of truth, tested against `exec.step(...)` calls, the seed and DB constraints; n8n JSON parity is tested in M13                                | `n8n/workflows/` doesn't exist yet; a parity test against nothing would be fake                                     |
+| D44 | 2026-12-16 | Nodes the app doesn't time (triggers, human approval) are shown with `recorded: false` and "Not timed per run", never with an invented status                                    | The diagram shows the real structure without implying measurements that don't exist                                 |
+| D45 | 2026-12-16 | Category identity = stripe + icon + text label from the categorical palette (chart-1/2/3/5, ai, neutrals); success/warning/danger only for run status                            | Status colors stay unambiguous; categories never rely on color alone                                                |
+| D46 | 2026-12-16 | Diagrams are fully read-only (no drag/pan/zoom/select) with a snake layout sized to the container                                                                                | Spec forbids an editor; a fixed layout scrolls with the page and stays legible at 390 px                            |
+| D47 | 2026-12-16 | Stats window: 30 days for rates and averages; history: latest 50 runs; run facts shown only from a key whitelist                                                                 | Bounded queries; `detail` jsonb can't leak arbitrary data into the UI                                               |
+| D48 | 2026-12-16 | Seed rows added after publication use a separate PRNG stream and id namespace                                                                                                    | Adding sample data never reshuffles existing demo names, ids or scores that tests and screenshots rely on           |

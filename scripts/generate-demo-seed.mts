@@ -25,10 +25,27 @@ function rand(): number {
 const int = (min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
 
+/**
+ * A second stream for rows added after the data set was published (M7 delivery
+ * runs): drawing from it leaves every earlier name, score and date unchanged.
+ */
+let sideState = 0x0de1_1e57;
+function sideInt(min: number, max: number): number {
+  sideState = (sideState + 0x6d2b79f5) | 0;
+  let t = sideState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return min + Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * (max - min + 1));
+}
+
 let uuidCounter = 0;
-/** Stable v4-shaped UUIDs derived from a counter. */
-function uuid(): string {
-  const h = createHash("sha256").update(`leadpilot-demo-${++uuidCounter}`).digest("hex");
+let sideUuidCounter = 0;
+/** Stable v4-shaped UUIDs; `side` ids come from their own counter (see sideInt). */
+function uuid(side = false): string {
+  const name = side
+    ? `leadpilot-demo-side-${++sideUuidCounter}`
+    : `leadpilot-demo-${++uuidCounter}`;
+  const h = createHash("sha256").update(name).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
@@ -427,14 +444,20 @@ function execution(
   status = "succeeded",
   error: string | null = null,
 ) {
-  const id = uuid();
+  const id = uuid(key === "email_delivery");
   const total = steps.reduce((s, x) => s + x.ms, 0);
   rows.executions.push({
     id,
     workspace_id: WS,
     workflow_key: key,
     driver: "inline",
-    trigger: key === "lead_ingestion" ? "webhook" : "system",
+    // Same triggers the app records: people start drafting, sending and scheduling.
+    trigger:
+      key === "lead_ingestion"
+        ? "webhook"
+        : ["email_generation", "email_delivery", "appointment_scheduling"].includes(key)
+          ? "manual"
+          : "system",
     status,
     lead_id: leadId,
     is_simulated: true,
@@ -446,7 +469,7 @@ function execution(
   let t = startedAt.getTime();
   steps.forEach((s, i) => {
     rows.steps.push({
-      id: uuid(),
+      id: uuid(key === "email_delivery"),
       workspace_id: WS,
       execution_id: id,
       sequence: i,
@@ -699,12 +722,30 @@ stagePlan.forEach((stage, i) => {
       lead_id: leadId,
       created_at: createdAt,
     });
+    // Same steps the app records (src/services/email/handlers.ts).
     execution("email_generation", leadId, new Date(createdAt.getTime() - 4000), [
-      { key: "load_context", type: "database", ms: int(20, 50) },
-      { key: "generate_draft", type: "ai", ms: int(700, 1900) },
-      { key: "validate_draft", type: "validation", ms: int(3, 12) },
-      { key: "await_approval", type: "wait", ms: int(5, 15) },
+      { key: "load_context", type: "database", ms: int(20, 50), detail: { tone: "consultative" } },
+      {
+        key: "generate_draft",
+        type: "ai",
+        ms: int(700, 1900),
+        detail: { provider: "fixture", model: "fixture:email_draft", promptVersion: "email/v1" },
+      },
+      { key: "validate_draft", type: "validation", ms: int(3, 12), detail: { flags: 0 } },
+      { key: "save_draft", type: "database", ms: int(8, 25), detail: { version: 1 } },
     ]);
+    if (status === "sent") {
+      execution("email_delivery", leadId, new Date(createdAt.getTime() + 3_600_000 - 900), [
+        { key: "verify_approval", type: "validation", ms: sideInt(8, 20), detail: { version: 1 } },
+        {
+          key: "send_email",
+          type: "integration",
+          ms: sideInt(40, 120),
+          detail: { provider: "simulated", simulated: true },
+        },
+        { key: "record_delivery", type: "database", ms: sideInt(10, 30) },
+      ]);
+    }
   }
 
   // Appointments: upcoming for meeting_scheduled, past for won.

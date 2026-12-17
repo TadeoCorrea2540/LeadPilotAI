@@ -1,0 +1,495 @@
+/**
+ * The automation workflows as typed graph metadata, for the Workflows page.
+ *
+ * Nodes with `recorded: true` are steps the workflow writes to
+ * `execution_events` under that exact `step_key` and `step_type`, so the page
+ * can show each node's real status. Unit tests compare these lists with the
+ * `exec.step(...)` calls in the code and with the demo seed. The other nodes
+ * (triggers, human approval, hand-offs) frame the flow but are not timed.
+ */
+
+export type WorkflowKey =
+  | "lead_ingestion"
+  | "research_qualification"
+  | "crm_sync"
+  | "email_generation"
+  | "email_delivery"
+  | "appointment_scheduling"
+  | "gmail_ingestion"
+  | "error_recovery";
+
+/** Same values as `execution_events.step_type`. */
+export type StepType =
+  | "trigger"
+  | "validation"
+  | "ai"
+  | "integration"
+  | "database"
+  | "decision"
+  | "notification"
+  | "wait";
+
+/** What a node does, shown as its color, icon and type label. */
+export type NodeCategory =
+  | "trigger"
+  | "ai"
+  | "validation"
+  | "database"
+  | "decision"
+  | "integration"
+  | "approval"
+  | "notification";
+
+export type WorkflowNode = {
+  /** The recorded `step_key` when `recorded`, otherwise a local id. */
+  id: string;
+  label: string;
+  category: NodeCategory;
+  description: string;
+  recorded: boolean;
+  /** Recorded step type (defaults from the category). */
+  stepType?: StepType;
+  /** Hand-off to another workflow. */
+  next?: WorkflowKey;
+};
+
+export type Implementation =
+  { kind: "app"; note: string } | { kind: "planned"; milestone: string; note: string };
+
+export type WorkflowDefinition = {
+  key: WorkflowKey;
+  /** Letter used in the architecture docs (A–G, D2). */
+  code: string;
+  name: string;
+  summary: string;
+  trigger: string;
+  sideEffects: string;
+  implementation: Implementation;
+  /** In order. Edges connect each node to the next. */
+  nodes: WorkflowNode[];
+};
+
+export const CATEGORY_STEP_TYPE: Record<NodeCategory, StepType> = {
+  trigger: "trigger",
+  ai: "ai",
+  validation: "validation",
+  database: "database",
+  decision: "decision",
+  integration: "integration",
+  approval: "wait",
+  notification: "notification",
+};
+
+export const stepTypeOf = (node: WorkflowNode): StepType =>
+  node.stepType ?? CATEGORY_STEP_TYPE[node.category];
+
+export const WORKFLOWS: readonly WorkflowDefinition[] = [
+  {
+    key: "lead_ingestion",
+    code: "A",
+    name: "Lead ingestion",
+    summary: "Receives a lead from a form or signed webhook, checks it and creates the record.",
+    trigger: "Signed webhook or web form",
+    sideEffects: "None outside the app",
+    implementation: {
+      kind: "planned",
+      milestone: "M13",
+      note: "Leads are created by hand today; the webhook and form arrive in M13.",
+    },
+    nodes: [
+      {
+        id: "receive",
+        label: "Receive lead",
+        category: "trigger",
+        description: "Webhook or form submission, signature checked.",
+        recorded: true,
+      },
+      {
+        id: "validate_payload",
+        label: "Validate payload",
+        category: "validation",
+        description: "Required fields, email format, normalized names.",
+        recorded: true,
+      },
+      {
+        id: "deduplicate",
+        label: "Check duplicates",
+        category: "database",
+        description: "Matches by external id, then by email.",
+        recorded: true,
+      },
+      {
+        id: "create_lead",
+        label: "Create lead",
+        category: "database",
+        description: "Saves the lead and queues qualification.",
+        recorded: true,
+      },
+      {
+        id: "handoff_qualification",
+        label: "Research & qualification",
+        category: "trigger",
+        description: "Continues in workflow B.",
+        recorded: false,
+        next: "research_qualification",
+      },
+    ],
+  },
+  {
+    key: "research_qualification",
+    code: "B",
+    name: "Research & qualification",
+    summary: "Scores a lead in five categories with cited evidence; the app computes the total.",
+    trigger: "New lead, the Qualify button, or a retry",
+    sideEffects: "AI provider and company research",
+    implementation: { kind: "app", note: "Runs in the app (inline job worker)." },
+    nodes: [
+      {
+        id: "qualification_job",
+        label: "Qualification job",
+        category: "trigger",
+        description: "Queued when a lead arrives or someone asks to qualify it.",
+        recorded: false,
+      },
+      {
+        id: "load_lead",
+        label: "Load lead",
+        category: "database",
+        description: "Lead, company record and your ideal customer profile.",
+        recorded: true,
+      },
+      {
+        id: "company_research",
+        label: "Company research",
+        category: "integration",
+        description: "Public pages about the company, treated as untrusted data.",
+        recorded: true,
+      },
+      {
+        id: "ai_qualification",
+        label: "AI qualification",
+        category: "ai",
+        description: "Structured scores per category, each with evidence.",
+        recorded: true,
+      },
+      {
+        id: "compute_score",
+        label: "Compute score",
+        category: "decision",
+        description: "The app adds the total; low confidence goes to review.",
+        recorded: true,
+      },
+      {
+        id: "save_assessment",
+        label: "Save assessment",
+        category: "database",
+        description: "Stores the assessment and updates the lead's label.",
+        recorded: true,
+      },
+    ],
+  },
+  {
+    key: "crm_sync",
+    code: "C",
+    name: "HubSpot sync",
+    summary: "Creates or updates the HubSpot contact for a qualified lead, without duplicates.",
+    trigger: "A lead is qualified",
+    sideEffects: "HubSpot contact upsert (mapped properties only)",
+    implementation: {
+      kind: "planned",
+      milestone: "M14",
+      note: "The HubSpot connection arrives in M14.",
+    },
+    nodes: [
+      {
+        id: "qualified_lead",
+        label: "Qualified lead",
+        category: "trigger",
+        description: "A lead reaches Hot or Warm.",
+        recorded: false,
+      },
+      {
+        id: "map_fields",
+        label: "Map fields",
+        category: "validation",
+        description: "Only approved lead attributes are mapped.",
+        recorded: true,
+      },
+      {
+        id: "upsert_contact",
+        label: "Upsert contact",
+        category: "integration",
+        description: "Find by email, then create or update mapped fields.",
+        recorded: true,
+      },
+    ],
+  },
+  {
+    key: "email_generation",
+    code: "D",
+    name: "Email draft generation",
+    summary: "Writes a personalized first reply and checks it for unsupported claims. Never sends.",
+    trigger: "Someone clicks Draft email or Regenerate",
+    sideEffects: "AI provider",
+    implementation: { kind: "app", note: "Runs in the app (inline job worker)." },
+    nodes: [
+      {
+        id: "draft_request",
+        label: "Draft request",
+        category: "trigger",
+        description: "A person picks a tone and asks for a draft.",
+        recorded: false,
+      },
+      {
+        id: "load_context",
+        label: "Load context",
+        category: "database",
+        description: "Lead form, company, research, assessment and your offering.",
+        recorded: true,
+      },
+      {
+        id: "generate_draft",
+        label: "Generate draft",
+        category: "ai",
+        description: "Subject and body; names stay placeholders.",
+        recorded: true,
+      },
+      {
+        id: "validate_draft",
+        label: "Check the draft",
+        category: "validation",
+        description: "Flags numbers, claims and links the inputs don't support.",
+        recorded: true,
+      },
+      {
+        id: "save_draft",
+        label: "Save draft",
+        category: "database",
+        description: "New version, pending approval; old approval revoked.",
+        recorded: true,
+      },
+      {
+        id: "human_approval",
+        label: "Human approval",
+        category: "approval",
+        description: "A person approves this version and recipient.",
+        recorded: false,
+        next: "email_delivery",
+      },
+    ],
+  },
+  {
+    key: "email_delivery",
+    code: "D2",
+    name: "Email delivery",
+    summary:
+      "Sends one approved email. Simulated in demo; never retried when the outcome is unclear.",
+    trigger: "Send, after approval of the exact version and recipient",
+    sideEffects: "Gmail send (simulated in demo)",
+    implementation: { kind: "app", note: "Runs in the app (inline job worker)." },
+    nodes: [
+      {
+        id: "send_request",
+        label: "Send request",
+        category: "approval",
+        description: "Only an approved version can be queued, at most 20 per hour.",
+        recorded: false,
+      },
+      {
+        id: "verify_approval",
+        label: "Verify approval",
+        category: "validation",
+        description: "Version, content hash and recipient must match the approval.",
+        recorded: true,
+      },
+      {
+        id: "send_email",
+        label: "Send email",
+        category: "integration",
+        description: "Gmail or simulated. An unclear outcome goes to human review.",
+        recorded: true,
+      },
+      {
+        id: "record_delivery",
+        label: "Record delivery",
+        category: "database",
+        description: "Marks the draft sent and moves the lead to Contacted.",
+        recorded: true,
+      },
+    ],
+  },
+  {
+    key: "appointment_scheduling",
+    code: "E",
+    name: "Appointment scheduling",
+    summary: "Books a meeting after a person confirms a time, re-checking availability first.",
+    trigger: "Someone schedules a meeting with a lead",
+    sideEffects: "Calendar free/busy and event creation (simulated in demo)",
+    implementation: {
+      kind: "planned",
+      milestone: "M15",
+      note: "Calendar scheduling arrives in M15.",
+    },
+    nodes: [
+      {
+        id: "meeting_request",
+        label: "Meeting request",
+        category: "trigger",
+        description: "A person asks to book time with the lead.",
+        recorded: false,
+      },
+      {
+        id: "check_availability",
+        label: "Check availability",
+        category: "integration",
+        description: "Free slots in the workspace's timezone.",
+        recorded: true,
+      },
+      {
+        id: "confirm_time",
+        label: "Confirm time",
+        category: "approval",
+        description: "A person picks and confirms the slot.",
+        recorded: false,
+      },
+      {
+        id: "create_event",
+        label: "Create event",
+        category: "integration",
+        description: "Re-checks the slot, then creates the calendar event.",
+        recorded: true,
+      },
+      {
+        id: "update_pipeline",
+        label: "Update pipeline",
+        category: "database",
+        description: "Stores the event id and moves the lead to Meeting scheduled.",
+        recorded: true,
+      },
+    ],
+  },
+  {
+    key: "gmail_ingestion",
+    code: "F",
+    name: "Gmail ingestion",
+    summary: "Turns messages in a dedicated Gmail label into leads, once each.",
+    trigger: "New message in the configured label",
+    sideEffects: "Gmail read",
+    implementation: {
+      kind: "planned",
+      milestone: "M16",
+      note: "Gmail ingestion arrives in M16.",
+    },
+    nodes: [
+      {
+        id: "receive",
+        label: "Read message",
+        category: "trigger",
+        description: "Only the dedicated label, never the whole inbox.",
+        recorded: true,
+      },
+      {
+        id: "validate_payload",
+        label: "Extract lead",
+        category: "validation",
+        description: "Lead fields into a validated schema.",
+        recorded: true,
+      },
+      {
+        id: "deduplicate",
+        label: "Check duplicates",
+        category: "database",
+        description: "By Gmail message id, then by email.",
+        recorded: true,
+      },
+      {
+        id: "create_lead",
+        label: "Create lead",
+        category: "database",
+        description: "Saves the lead with its source message.",
+        recorded: true,
+      },
+      {
+        id: "handoff_qualification",
+        label: "Research & qualification",
+        category: "trigger",
+        description: "Continues in workflow B.",
+        recorded: false,
+        next: "research_qualification",
+      },
+    ],
+  },
+  {
+    key: "error_recovery",
+    code: "G",
+    name: "Error handling & recovery",
+    summary: "Finds failed jobs, retries the safe ones and sends the rest to a person.",
+    trigger: "Schedule",
+    sideEffects: "Retries of safe, idempotent steps only",
+    implementation: {
+      kind: "planned",
+      milestone: "M18",
+      note: "Automatic recovery arrives in M18; failed jobs are listed per lead today.",
+    },
+    nodes: [
+      {
+        id: "schedule",
+        label: "Schedule",
+        category: "trigger",
+        description: "Runs periodically.",
+        recorded: false,
+      },
+      {
+        id: "detect_failed_jobs",
+        label: "Find failed jobs",
+        category: "database",
+        description: "Jobs that failed or got stuck.",
+        recorded: true,
+      },
+      {
+        id: "retry_crm_sync",
+        label: "Retry safe steps",
+        category: "integration",
+        description: "Idempotent steps only (for example a CRM upsert).",
+        recorded: true,
+      },
+      {
+        id: "mark_needs_review",
+        label: "Mark for review",
+        category: "decision",
+        description: "Anything that may have happened (a send) goes to a person.",
+        recorded: true,
+      },
+      {
+        id: "notify_admin",
+        label: "Notify",
+        category: "notification",
+        description: "Tells the workspace's admins what needs attention.",
+        recorded: true,
+      },
+    ],
+  },
+];
+
+export const WORKFLOW_KEYS = WORKFLOWS.map((w) => w.key);
+
+export function workflowOf(key: string): WorkflowDefinition | undefined {
+  return WORKFLOWS.find((w) => w.key === key);
+}
+
+export const isWorkflowKey = (value: unknown): value is WorkflowKey =>
+  typeof value === "string" && WORKFLOWS.some((w) => w.key === value);
+
+export const workflowName = (key: string) => workflowOf(key)?.name ?? key.replace(/_/g, " ");
+
+/** Label of a recorded step, falling back to a readable version of its key. */
+export function stepLabel(workflowKey: string, stepKey: string): string {
+  const node = workflowOf(workflowKey)?.nodes.find((n) => n.recorded && n.id === stepKey);
+  return (
+    node?.label ??
+    stepKey
+      .replace(/_/g, " ")
+      .replace(/^\w/, (c) => c.toUpperCase())
+      .replace(/\b(ai|crm)\b/gi, (w) => w.toUpperCase())
+  );
+}
