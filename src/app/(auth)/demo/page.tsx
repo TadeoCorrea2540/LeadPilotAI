@@ -8,7 +8,7 @@ import { StartDemoForm } from "@/features/demo/start-demo-form";
 export const metadata: Metadata = { title: "Live demo" };
 
 const included = (ttlHours: number) => [
-  { icon: Building2, text: "50 fictional leads across 18 fictional companies" },
+  { icon: Building2, text: "51 fictional leads across 19 fictional companies" },
   { icon: Bot, text: "AI qualification with labeled sample outputs and score breakdowns" },
   { icon: MailCheck, text: "Email approvals and CRM sync — every external action is simulated" },
   { icon: CalendarCheck, text: "Meetings, pipeline and workflow history to explore" },

@@ -348,6 +348,73 @@ export type Database = {
           },
         ];
       };
+      company_research: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          created_by: string | null;
+          error: string | null;
+          findings: Json | null;
+          id: string;
+          is_simulated: boolean;
+          model: string | null;
+          pages_used: number;
+          prompt_version: string | null;
+          provider: string | null;
+          skipped: NonNullable<Json>;
+          status: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          error?: string | null;
+          findings?: Json | null;
+          id?: string;
+          is_simulated?: boolean;
+          model?: string | null;
+          pages_used?: number;
+          prompt_version?: string | null;
+          provider?: string | null;
+          skipped?: NonNullable<Json>;
+          status: string;
+          workspace_id: string;
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          error?: string | null;
+          findings?: Json | null;
+          id?: string;
+          is_simulated?: boolean;
+          model?: string | null;
+          pages_used?: number;
+          prompt_version?: string | null;
+          provider?: string | null;
+          skipped?: NonNullable<Json>;
+          status?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "company_research_workspace_id_company_id_fkey";
+            columns: ["workspace_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "company_research_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       email_approvals: {
         Row: {
           actor_id: string | null;
@@ -1015,6 +1082,7 @@ export type Database = {
           excerpt: string | null;
           id: string;
           is_simulated: boolean;
+          research_id: string | null;
           retrieved_at: string;
           title: string | null;
           url: string;
@@ -1028,6 +1096,7 @@ export type Database = {
           excerpt?: string | null;
           id?: string;
           is_simulated?: boolean;
+          research_id?: string | null;
           retrieved_at?: string;
           title?: string | null;
           url: string;
@@ -1040,12 +1109,20 @@ export type Database = {
           excerpt?: string | null;
           id?: string;
           is_simulated?: boolean;
+          research_id?: string | null;
           retrieved_at?: string;
           title?: string | null;
           url?: string;
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "research_sources_research_fkey";
+            columns: ["workspace_id", "research_id"];
+            isOneToOne: false;
+            referencedRelation: "company_research";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "research_sources_workspace_id_company_id_fkey";
             columns: ["workspace_id", "company_id"];
@@ -1673,6 +1750,23 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      record_company_research: {
+        Args: {
+          p_actor_id?: string;
+          p_company_id: string;
+          p_error?: string;
+          p_findings: Json;
+          p_is_simulated: boolean;
+          p_model: string;
+          p_prompt_version: string;
+          p_provider: string;
+          p_skipped: Json;
+          p_sources: Json;
+          p_status: string;
+          p_workspace_id: string;
+        };
+        Returns: string;
       };
       reject_email_draft: {
         Args: { p_draft_id: string; p_reason?: string; p_version: number };

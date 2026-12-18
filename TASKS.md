@@ -150,11 +150,19 @@ breakdown → draft → approve → simulated send → execution history), then 
 
 ## Phase 3 — AI depth
 
-### M11. Company research
+### M11. Company research ✅ (2026-12-17)
 
-- [ ] SSRF-safe fetch (+ unit tests for private ranges, redirects, size/timeout), robots.txt
-- [ ] Research service; sources with timestamps; untrusted-content wrapping; fixtures in demo
-- **Accept:** SSRF tests pass; prompt-injection fixture page does not alter output schema/actions.
+- [x] SSRF-safe fetch: http/https on 80/443, public addresses only (IPv4 + IPv6, embedded IPv4), checked in the socket's DNS lookup and on every redirect hop (max 3); 8 s budget; 1 MB cap after decompression; HTML/text only (D64)
+- [x] robots.txt per RFC 9309 (own token or `*`, longest match, allow wins ties, `*`/`$`; 4xx allows, 5xx/unreachable blocks)
+- [x] HTML → text without a browser (scripts/styles/forms/comments dropped, entities decoded, control/bidi characters removed); pages addressing AI systems are flagged
+- [x] Research service as the `company_research` step of qualification: reused for 30 days, "Refresh research" on the lead page, failures never block scoring (D65)
+- [x] Prompt `research/v1`: one untrusted part per page, citations by page id mapped to fetched URLs, uncited items dropped, links/addresses stripped (D67); usage recorded as `research`
+- [x] `company_research` (append-only) + `research_sources.research_id`; writes only via `record_company_research` (service role), which fills empty company fields only; members can no longer insert sources (D66)
+- [x] Demo: synthetic sites for `.example` domains only (D68); 18 seeded research runs; Brightwave Analytics lead with a prompt-injection about page; demo clone copies runs and links
+- [x] Lead page: findings with a source per fact, sources with retrieval times, Simulated labels, pages not read with reasons, injected-page warning
+- **Result:** 406 unit ✔ · 121 integration ✔ · 120 E2E ✔ · build ✔ · browser-checked 375/768/1440, light + dark (demo lead with the injection fixture and a seeded lead).
+- Fixed along the way: workflow run history had no tie-breaker, so seeded runs with the same start time could swap places between requests (flaky E2E); demo counts are now 51 leads / 19 companies.
+- **Accept:** ✔ SSRF tests pass (80 unit: blocked ranges, URL forms incl. decimal/hex/octal IPv4, metadata and private-name redirects, rebinding, loops, size and gzip bomb, timeouts, content types). ✔ Prompt-injection fixture: wrapped once per page, output schema unchanged, no score/approval/send, flagged in the UI (unit + integration + E2E).
 
 ### M12. AI Agent page
 

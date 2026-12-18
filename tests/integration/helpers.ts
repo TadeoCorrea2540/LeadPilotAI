@@ -171,9 +171,26 @@ export async function seedWorkspace(workspaceId: string) {
   );
   const start = new Date(Date.now() + 86_400_000 * (1 + Math.floor(Math.random() * 300)));
   const rows = await Promise.all([
-    admin
-      .from("research_sources")
-      .insert({ workspace_id: workspaceId, company_id: company.id, url: "https://t.example" }),
+    admin.rpc("record_company_research", {
+      p_workspace_id: workspaceId,
+      p_company_id: company.id,
+      p_status: "completed",
+      p_findings: { summary: "Test" },
+      p_skipped: [],
+      p_sources: [
+        {
+          url: "https://t.example",
+          title: "T",
+          excerpt: "Test",
+          content_hash: "0".repeat(64),
+          retrieved_at: new Date().toISOString(),
+        },
+      ],
+      p_prompt_version: "research/v1",
+      p_model: "fixture:research",
+      p_provider: "fixture",
+      p_is_simulated: true,
+    }),
     admin.from("lead_notes").insert({ workspace_id: workspaceId, lead_id: lead.id, body: "Note" }),
     admin
       .from("pipeline_events")
@@ -226,6 +243,7 @@ export const TENANT_TABLES = [
   "companies",
   "leads",
   "lead_assessments",
+  "company_research",
   "research_sources",
   "lead_notes",
   "pipeline_events",

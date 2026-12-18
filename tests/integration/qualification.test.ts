@@ -237,9 +237,14 @@ describe("qualification job", () => {
       .single();
     expect(lead!.ai_score).toBe(sum);
 
-    const { data: usage } = await admin.from("ai_usage_events").select("*").eq("lead_id", leadId);
-    expect(usage).toHaveLength(1);
-    expect(usage![0]).toMatchObject({
+    const { data: usage } = await admin
+      .from("ai_usage_events")
+      .select("*")
+      .eq("lead_id", leadId)
+      .order("created_at");
+    // Company research (M11) runs first for a company with a domain, then qualification.
+    expect(usage!.map((u) => u.request_type)).toEqual(["research", "qualification"]);
+    expect(usage![1]).toMatchObject({
       success: true,
       is_simulated: true,
       provider: "fixture",
@@ -309,6 +314,7 @@ describe("qualification job", () => {
       .from("ai_usage_events")
       .select("*")
       .eq("lead_id", leadId)
+      .eq("request_type", "qualification")
       .single();
     expect(usage).toMatchObject({
       success: false,

@@ -36,6 +36,7 @@ import {
 import { NoteForm } from "@/features/leads/note-form";
 import { OverrideDialog } from "@/features/leads/override-dialog";
 import { QualificationBadge } from "@/features/leads/qualification-badge";
+import { ResearchCard } from "@/features/leads/research-card";
 import { JobPoller, QualifyButton } from "@/features/leads/qualify-button";
 import {
   BulletList,
@@ -172,7 +173,16 @@ async function LeadView({ params, searchParams }: Props) {
         <div className="grid content-start gap-6">
           <ContactCard lead={lead} />
           <CompanyCard lead={lead} />
-          <ResearchCard lead={lead} />
+          <ResearchCard
+            data={{
+              leadId: lead.id,
+              company: lead.company,
+              sources: lead.research,
+              run: lead.researchRun,
+              running: !!lead.activeJob,
+              canRefresh: canWrite && ctx.can("ai.run") && !lead.archivedAt,
+            }}
+          />
           <CrmCard lead={lead} />
           <EmailsCard lead={lead} ctx={ctx} tone={tone} />
           <MeetingsCard lead={lead} />
@@ -409,48 +419,6 @@ function CompanyCard({ lead }: { lead: LeadDetail }) {
         ) : (
           <p className="text-sm text-muted-foreground">
             No company linked. Add a website or company name to group this lead.
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function ResearchCard({ lead }: { lead: LeadDetail }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Research sources</CardTitle>
-        <CardDescription>Treated as untrusted input by the AI.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {lead.research.length ? (
-          <ul className="grid gap-3">
-            {lead.research.map((r) => (
-              <li key={r.id} className="grid gap-0.5 text-sm">
-                <div className="flex items-center gap-1.5">
-                  <a
-                    href={r.url}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
-                    className="truncate font-medium underline-offset-4 hover:underline"
-                  >
-                    {r.title ?? r.url}
-                  </a>
-                  {r.isSimulated ? <Badge variant="simulated">Simulated</Badge> : null}
-                </div>
-                {r.excerpt ? (
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{r.excerpt}</p>
-                ) : null}
-                <p className="text-xs text-muted-foreground">
-                  Retrieved <Time iso={r.retrievedAt} />
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No research for this company yet. Automated company research arrives in milestone M11.
           </p>
         )}
       </CardContent>

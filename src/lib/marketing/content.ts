@@ -93,7 +93,7 @@ export const CAPABILITIES = [
     key: "research",
     title: "Company research with sources",
     body: "Public company pages summarized with links and timestamps. Fetched pages are treated as untrusted data and can't change what the AI does.",
-    status: inDevelopment("M11"),
+    status: AVAILABLE,
   },
 ] as const;
 
@@ -116,7 +116,7 @@ export const WORKFLOW_STEPS: readonly {
     key: "research",
     title: "Research",
     body: "Public information about the company is gathered with its sources, so the assessment can cite more than the inquiry itself.",
-    status: inDevelopment("M11"),
+    status: AVAILABLE,
   },
   {
     key: "qualify",

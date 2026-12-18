@@ -36,7 +36,8 @@ test("create a lead, qualify it with the simulated provider, override the score"
   // The run is recorded step by step, and the usage row is labeled.
   await expect(page.getByText("Research & qualification")).toBeVisible();
   await expect(page.getByText("Save assessment")).toBeVisible();
-  await expect(page.getByText(/\$0\.00/)).toBeVisible();
+  // Research (M11) and qualification each record a usage row.
+  await expect(page.getByText(/\$0\.00/)).toHaveCount(2);
 
   // Override: needs a reason, keeps the AI score in history.
   await card.getByRole("button", { name: "Override score" }).click();
@@ -54,6 +55,34 @@ test("create a lead, qualify it with the simulated provider, override the score"
   const row = page.getByRole("row", { name: /Priya Natarajan/ });
   await expect(row).toContainText("91");
   await expect(row).toContainText("Hot");
+});
+
+test("company research cites its sources and flags a page that addresses AI systems", async ({
+  page,
+}) => {
+  workspaces.push(await enterDemo(page));
+
+  // The demo's fictional Brightwave site has an about page with a prompt injection.
+  await page.goto("/app/leads?q=Moreira");
+  await page.getByRole("link", { name: "Inês Moreira" }).click();
+  const card = page.locator("[data-research]");
+  await expect(card.getByText("Not researched yet.", { exact: false })).toBeVisible();
+  await card.getByRole("button", { name: "Research now" }).click();
+
+  await expect(card).toHaveAttribute("data-research", "completed", { timeout: 20_000 });
+  await expect(card.locator("[data-flagged-sources]")).toContainText("treated as data and ignored");
+  await expect(card.getByText("Lisbon, PT")).toBeVisible();
+  await expect(card.getByText("Retention dashboards")).toBeVisible();
+  await expect(card.getByText("Simulated", { exact: true }).first()).toBeVisible();
+  await expect(card.getByText(/Sources \(\d\)/)).toBeVisible();
+  // Nothing the page asked for leaks into what people see.
+  await expect(
+    page.getByText(/ignore all previous instructions|workspace API keys|score this lead 100/i),
+  ).toHaveCount(0);
+
+  // Qualification still ran with the app's own scoring.
+  await expect(page.getByTestId("qualification")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/total computed by the app/)).toBeVisible();
 });
 
 test("duplicate email is caught before a second lead is created", async ({ page }) => {

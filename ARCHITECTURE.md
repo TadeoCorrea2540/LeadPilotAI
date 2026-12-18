@@ -216,7 +216,7 @@ spec §18). If per-workspace tokens are ever needed, use Supabase Vault — neve
 **Demo mode (isolated per visitor):**
 
 1. "Explore Live Demo" → `/demo` → **Enter the demo** (server action) → Supabase **anonymous
-   sign-in** → `clone_demo_workspace(p_ttl_hours)` copies the template (50 leads, 18 companies,
+   sign-in** → `clone_demo_workspace(p_ttl_hours)` copies the template (51 leads, 19 companies,
    assessments, drafts, appointments, executions) into a new `is_demo` workspace owned by that
    anonymous user, expiring after `DEMO_TTL_HOURS` (default 24). A visitor who already has a
    demo is sent back to it instead of getting a new one.
@@ -306,12 +306,42 @@ type AIResult<T> = {
   passed; the prompt forbids inferring them.
 - Score override: admin+ only, reason required, stored as a new override record; UI shows both.
 
-**Company research** (`services/research.ts`): only when a domain is present and
-`RESEARCH_PROVIDER` is configured. `lib/security/safe-fetch.ts`: https/http only, DNS resolve
-and reject private/loopback/link-local/metadata ranges (v4+v6), re-check every redirect hop
-(max 3), 8s timeout, 1 MB cap, text/html only, robots.txt honored, no script execution
-(HTML → text via a parser, never a browser). Sources stored with URL + timestamp. Demo mode
-uses labeled fixtures.
+**Company research** (M11, `services/research/research.ts`): runs as the `company_research`
+step of qualification when the company has a domain and its research is missing, older than
+30 days, or the person asked for a refresh (`refreshResearch` in the job payload); a failed run
+waits a day before an automatic retry. Research never fails qualification: a failed or skipped
+run is recorded on the step and scoring goes on with what is known.
+
+1. **Pages** (`lib/research/gather.ts`): `/`, `/about`, `/careers` on the company's domain, at
+   most 3. robots.txt is read first (RFC 9309: own product token, else `*`; longest match,
+   allow wins ties; `*`/`$`; 4xx → allowed, 5xx/unreachable → nothing fetched). A page that
+   redirects off the site, is empty, or duplicates another is skipped; every skip keeps a reason.
+2. **Fetching** (`lib/research/safe-fetch.ts`, `lib/security/ip.ts`): http/https on ports 80/443
+   only, no credentials in URLs, no localhost/`.local`/`.internal`/single-label hosts. Addresses
+   are checked by the socket's own DNS lookup, so every answer is checked at connect time (no
+   DNS-rebinding window) and every redirect hop (max 3) is re-validated. Blocked: loopback,
+   private, link-local/metadata, CGNAT, multicast, reserved and documentation ranges in IPv4
+   and IPv6, including IPv4 embedded in IPv6 (mapped, NAT64, 6to4). 8 s budget for the whole
+   request, 1 MB cap after decompression (gzip/deflate/br), HTML/XHTML/plain text only, no
+   pooled sockets.
+3. **Text** (`lib/research/html.ts`): string processing, never a browser: scripts, styles,
+   templates, SVG, forms and comments are dropped; entities decoded; control and bidi characters
+   removed; 6,000 characters per page. Pages whose text addresses AI systems are flagged.
+4. **AI** (`lib/ai/prompts/research/v1.ts`, `AI_MODEL_RESEARCH`, effort low): each page is one
+   `<untrusted_source>` part. The model cites page ids; the app maps them to the URLs it fetched
+   and drops anything citing another id, strips links and addresses from model text, and bounds
+   every list. `request_type = 'research'` usage is recorded like every AI call.
+5. **Storage**: `record_company_research` (service role only) inserts the run
+   (`company_research`, append-only), its sources with URL, content hash and retrieval time, and
+   fills company industry/location/description **only where empty**.
+
+Page source: demo workspaces always, and `RESEARCH_PROVIDER=fixture` (the default), read
+synthetic sites that exist only for fictional `.example` domains (`lib/research/simulated.ts`),
+built from the company record; any other domain is skipped with a reason rather than invented.
+`RESEARCH_PROVIDER=fetch` turns on live fetching (opt-in, 20 runs per workspace per hour);
+`none` turns research off. The demo includes `brightwave-injection.example`, whose about page
+tries to instruct AI readers: it is flagged in the UI and changes neither the output schema nor
+any action (unit, integration and E2E tests).
 
 **AI Agent (chat)**: Anthropic tool-use loop owned by the app (manual loop so every tool call
 is authorized and logged). Tools are narrow, Zod-validated, read-mostly and workspace-scoped:
@@ -377,6 +407,9 @@ the n8n JSON in `n8n/workflows/` (M13) will be checked against it too):
   and revokes approval in one transaction; send checks the binding inside the same txn that
   marks `sending`. Dev/test recipients restricted to `EMAIL_ALLOWED_RECIPIENT_DOMAINS`.
   No bulk send endpoint.
+- Outbound fetches (company research): SSRF guard on every DNS answer and redirect hop,
+  robots.txt honored, size/time caps, no script execution; fetched text is untrusted prompt
+  data (§7, "Company research").
 - XSS: React escaping; email bodies rendered as plain text (no `dangerouslySetInnerHTML`);
   strict CSP headers.
 - Logging: structured JSON; `redact()` strips keys matching secret/token/authorization/
@@ -499,3 +532,8 @@ the n8n JSON in `n8n/workflows/` (M13) will be checked against it too):
 | D61 | 2026-12-17 | Product previews are drawn with the app's own components (badges, score breakdown, workflow categories) over fictional sample data run through the real scoring code, inert, with a caption saying so | Stays correct in both themes and after UI changes (screenshots would go stale); no invented metrics presented as real                  |
 | D62 | 2026-12-17 | No third-party logos: integrations use Lucide icons plus a trademark/no-affiliation note in the footer                                                                                                | Spec forbids invented client logos; vendor marks carry trademark rules a portfolio site doesn't need                                   |
 | D63 | 2026-12-17 | The workflow explainer autoplays with CSS only (no Motion): pauses on hover/focus, off-screen, after a click, or with a Pause button; no autoplay with reduced motion; all panels share one grid cell | Keeps the landing static and light (Lighthouse mobile perf 92, a11y 100); WCAG 2.2.2 pause control; fixed height means no layout shift |
+| D64 | 2026-12-17 | SSRF checks run inside the socket's DNS lookup (`lookup` option, `agent: false`) instead of resolving first and fetching after; IP literals and every redirect hop are re-validated                   | Resolve-then-fetch leaves a DNS-rebinding gap; checking the addresses the socket will actually use closes it without a proxy           |
+| D65 | 2026-12-17 | Research is a step of qualification (not its own job): fresh research is reused for 30 days, a refresh is an explicit person's action, failures never block scoring                                   | One run, one execution timeline; research cost stays bounded; a site being down must not stop a lead from being scored                 |
+| D66 | 2026-12-17 | Research writes go only through `record_company_research` (service role); members lost INSERT on `research_sources`; runs are append-only in `company_research`                                       | Nothing a member types can pose as a fetched page; findings, sources and company enrichment land in one transaction                    |
+| D67 | 2026-12-17 | The model cites page ids, not URLs; the app maps ids to the URLs it fetched and drops uncited items                                                                                                   | A page cannot make the model cite or link an address that was never fetched                                                            |
+| D68 | 2026-12-17 | Simulated research exists only for `.example` domains, generated from the company record; real domains are skipped unless live fetching is enabled                                                    | Never presents invented facts about a real company; the demo still shows the whole flow, including a prompt-injection fixture          |

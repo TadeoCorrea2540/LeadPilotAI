@@ -304,7 +304,7 @@ describe("demo workspaces", () => {
     const { count: leads1 } = await v1.db
       .from("leads")
       .select("id", { count: "exact", head: true });
-    expect(leads1).toBe(50);
+    expect(leads1).toBe(51);
     const { data: visible } = await v1.db.from("workspaces").select("id, is_demo");
     expect(visible).toEqual([{ id: ws1.data, is_demo: true }]);
 

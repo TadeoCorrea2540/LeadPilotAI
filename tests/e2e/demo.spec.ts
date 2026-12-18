@@ -12,9 +12,9 @@ test("two visitors get isolated demos; reset restores only the caller's", async 
   const a = await enterDemo(page);
   workspaces.push(a);
   await expect(page.getByRole("region", { name: "Demo workspace" })).toBeVisible();
-  // All 50 sample leads arrived within the last 90 days.
+  // All 51 sample leads arrived within the last 90 days.
   await page.goto("/app?range=90");
-  await expect(page.locator('[data-kpi="leads"] [data-kpi-value]')).toHaveText("50");
+  await expect(page.locator('[data-kpi="leads"] [data-kpi-value]')).toHaveText("51");
 
   const other = await browser.newContext();
   const pageB = await other.newPage();

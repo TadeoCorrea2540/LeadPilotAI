@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { qualifyLeadAction } from "@/app/app/leads/actions";
@@ -32,6 +32,38 @@ export function QualifyButton({
     >
       {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
       {busy ? "Qualifying…" : hasScore ? "Re-qualify" : "Qualify with AI"}
+    </Button>
+  );
+}
+
+/** Researches the company again (ignoring recent research), then re-qualifies the lead. */
+export function RefreshResearchButton({
+  leadId,
+  running,
+  label,
+}: {
+  leadId: string;
+  running: boolean;
+  label: "Refresh" | "Research";
+}) {
+  const [pending, startTransition] = useTransition();
+  const busy = pending || running;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() =>
+        startTransition(async () => {
+          const result = await qualifyLeadAction(leadId, crypto.randomUUID(), true);
+          if (!result.ok) toast.error(result.message);
+        })
+      }
+      disabled={busy}
+      aria-disabled={busy}
+      aria-label={label === "Refresh" ? "Refresh research" : "Research now"}
+    >
+      <RefreshCw className={busy ? "animate-spin" : undefined} aria-hidden />
+      {label === "Refresh" ? "Refresh" : "Research now"}
     </Button>
   );
 }

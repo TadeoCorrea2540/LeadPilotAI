@@ -18,8 +18,8 @@ test("dashboard: KPIs, date ranges, chart tables and activity panels", async ({ 
   const range = page.getByRole("group", { name: "Date range" });
   await range.getByRole("button", { name: "90 days" }).click();
   await expect(page).toHaveURL(/range=90/);
-  await expect(page.locator('[data-kpi="leads"] [data-kpi-value]')).toHaveText("50");
-  await expect(page.locator('[data-chart="qualification"]')).toContainText("50 leads received");
+  await expect(page.locator('[data-kpi="leads"] [data-kpi-value]')).toHaveText("51");
+  await expect(page.locator('[data-chart="qualification"]')).toContainText("51 leads received");
 
   // Each chart has a readable table.
   const sources = page.locator('[data-chart="sources"]');

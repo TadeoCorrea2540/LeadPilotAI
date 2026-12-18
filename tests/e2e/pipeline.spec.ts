@@ -16,7 +16,7 @@ test("pipeline: move leads by menu, keyboard and drag, with history and undo", a
   await page.goto("/app/pipeline");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pipeline");
   await expect(page.locator("[data-stage]")).toHaveCount(7);
-  expect((await stageCounts(page)).reduce((a, b) => a + b, 0)).toBe(50);
+  expect((await stageCounts(page)).reduce((a, b) => a + b, 0)).toBe(51);
 
   // The first lead in New; its AI label must survive every move.
   const card = column(page, "new").locator("li").first();

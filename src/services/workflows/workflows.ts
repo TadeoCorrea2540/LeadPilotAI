@@ -184,6 +184,8 @@ export async function getWorkflowDetail(
       .eq("workspace_id", ws)
       .eq("workflow_key", key)
       .order("started_at", { ascending: false })
+      // Seeded runs can share a start time: a tie-breaker keeps the list stable between requests.
+      .order("id", { ascending: false })
       .limit(HISTORY_LIMIT),
   ]);
   if (window.error) throw toAppError(window.error);

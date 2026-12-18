@@ -143,6 +143,6 @@ describe("purgeExpiredDemos", () => {
       .from("leads")
       .select("id", { count: "exact", head: true })
       .eq("workspace_id", "00000000-0000-4000-8000-00000000d3e0");
-    expect(templateLeads).toBe(50);
+    expect(templateLeads).toBe(51);
   });
 });

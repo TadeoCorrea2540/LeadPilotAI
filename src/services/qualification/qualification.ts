@@ -14,6 +14,7 @@ export async function requestQualification(
   ctx: Ctx,
   leadId: string,
   requestId: string,
+  options: { refreshResearch?: boolean } = {},
 ): Promise<QualificationRequest> {
   if (!ctx.can("ai.run")) throw new AppError("forbidden", "Your role can't run AI qualification.");
   const ws = ctx.workspace.id;
@@ -46,7 +47,7 @@ export async function requestQualification(
     .insert({
       workspace_id: ws,
       type: "lead.qualify",
-      payload: { leadId },
+      payload: options.refreshResearch ? { leadId, refreshResearch: true } : { leadId },
       idempotency_key: idempotencyKey,
       lead_id: leadId,
       max_attempts: 5,

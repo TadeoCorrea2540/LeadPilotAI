@@ -45,9 +45,11 @@ function recordedInCode(): Map<string, { key: string; type: string }[]> {
     for (const segment of segments) {
       const key = /workflowKey:\s*"([a-z_]+)"/.exec(segment)?.[1];
       if (!key) continue;
-      const steps = [...segment.matchAll(/exec\.step\(\s*"([a-z_]+)",\s*"([a-z_]+)"/g)].map(
-        (m) => ({ key: m[1]!, type: m[2]! }),
-      );
+      // exec.step(key, type, fn) runs a step; exec.record(key, type, status, …) records one
+      // whose outcome the handler decided (company research).
+      const steps = [
+        ...segment.matchAll(/exec\.(?:step|record)\(\s*"([a-z_]+)",\s*"([a-z_]+)"/g),
+      ].map((m) => ({ key: m[1]!, type: m[2]! }));
       out.set(key, [...(out.get(key) ?? []), ...steps]);
     }
   }

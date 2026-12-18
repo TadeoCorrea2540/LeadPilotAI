@@ -2,6 +2,8 @@ import "server-only";
 import type { Ctx } from "@/lib/auth/session";
 import { AppError, toAppError } from "@/lib/db/errors";
 import type { CategoryScores, Confidence } from "@/lib/scoring";
+import { parseFindings, parseSkipped } from "@/lib/research/findings";
+import type { ResearchFindings, SkippedPage } from "@/lib/research/types";
 import { recordId } from "@/lib/validation/ids";
 import type { Qualification } from "./leads";
 
@@ -88,7 +90,20 @@ export type LeadDetail = {
     excerpt: string | null;
     retrievedAt: string;
     isSimulated: boolean;
+    researchId: string | null;
   }[];
+  /** The company's latest research run, if any. */
+  researchRun: {
+    id: string;
+    status: "completed" | "failed";
+    findings: ResearchFindings | null;
+    skipped: SkippedPage[];
+    pagesUsed: number;
+    error: string | null;
+    model: string | null;
+    isSimulated: boolean;
+    createdAt: string;
+  } | null;
   notes: { id: string; body: string; author: string | null; isYou: boolean; createdAt: string }[];
   stageEvents: {
     id: string;
@@ -147,81 +162,103 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
   if (error) throw toAppError(error);
   if (!lead) throw new AppError("not_found", "That lead doesn't exist in this workspace.");
 
-  const [assessments, notes, events, drafts, appointments, executions, usage, jobs, research] =
-    await Promise.all([
-      db
-        .from("lead_assessments")
-        .select("*")
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .order("created_at", { ascending: false })
-        .limit(20),
-      db
-        .from("lead_notes")
-        .select("*")
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .is("archived_at", null)
-        .order("created_at", { ascending: false })
-        .limit(50),
-      db
-        .from("pipeline_events")
-        .select("*")
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .order("created_at", { ascending: false })
-        .limit(50),
-      db
-        .from("email_drafts")
-        .select("id, subject, status, delivery_provider, created_at")
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .order("created_at", { ascending: false })
-        .limit(20),
-      db
-        .from("appointments")
-        .select("id, title, starts_at, status, provider")
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .order("starts_at", { ascending: false })
-        .limit(20),
-      db
-        .from("workflow_executions")
-        .select(
-          "id, workflow_key, driver, trigger, status, is_simulated, error, started_at, duration_ms, execution_events(sequence, step_key, step_type, status, duration_ms, detail)",
-        )
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .order("started_at", { ascending: false })
-        .limit(10),
-      db
-        .from("ai_usage_events")
-        .select(
-          "id, provider, model, input_tokens, output_tokens, estimated_cost_usd, pricing_version, latency_ms, success, error_code, is_simulated, created_at",
-        )
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .order("created_at", { ascending: false })
-        .limit(20),
-      db
-        .from("automation_jobs")
-        .select("id, type, status, attempts, last_error")
-        .eq("workspace_id", ws)
-        .eq("lead_id", leadId)
-        .in("type", ["lead.qualify", "ai.email_draft"])
-        .in("status", ["queued", "running"])
-        .order("created_at", { ascending: false })
-        .limit(10),
-      lead.company_id
-        ? db
-            .from("research_sources")
-            .select("id, url, title, excerpt, retrieved_at, is_simulated")
-            .eq("workspace_id", ws)
-            .eq("company_id", lead.company_id)
-            .order("retrieved_at", { ascending: false })
-            .limit(10)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+  const [
+    assessments,
+    notes,
+    events,
+    drafts,
+    appointments,
+    executions,
+    usage,
+    jobs,
+    research,
+    researchRun,
+  ] = await Promise.all([
+    db
+      .from("lead_assessments")
+      .select("*")
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    db
+      .from("lead_notes")
+      .select("*")
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .is("archived_at", null)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    db
+      .from("pipeline_events")
+      .select("*")
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    db
+      .from("email_drafts")
+      .select("id, subject, status, delivery_provider, created_at")
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    db
+      .from("appointments")
+      .select("id, title, starts_at, status, provider")
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .order("starts_at", { ascending: false })
+      .limit(20),
+    db
+      .from("workflow_executions")
+      .select(
+        "id, workflow_key, driver, trigger, status, is_simulated, error, started_at, duration_ms, execution_events(sequence, step_key, step_type, status, duration_ms, detail)",
+      )
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .order("started_at", { ascending: false })
+      .limit(10),
+    db
+      .from("ai_usage_events")
+      .select(
+        "id, provider, model, input_tokens, output_tokens, estimated_cost_usd, pricing_version, latency_ms, success, error_code, is_simulated, created_at",
+      )
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    db
+      .from("automation_jobs")
+      .select("id, type, status, attempts, last_error")
+      .eq("workspace_id", ws)
+      .eq("lead_id", leadId)
+      .in("type", ["lead.qualify", "ai.email_draft"])
+      .in("status", ["queued", "running"])
+      .order("created_at", { ascending: false })
+      .limit(10),
+    lead.company_id
+      ? db
+          .from("research_sources")
+          .select("id, url, title, excerpt, retrieved_at, is_simulated, research_id")
+          .eq("workspace_id", ws)
+          .eq("company_id", lead.company_id)
+          .order("retrieved_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [], error: null }),
+    lead.company_id
+      ? db
+          .from("company_research")
+          .select(
+            "id, status, findings, skipped, pages_used, error, model, is_simulated, created_at",
+          )
+          .eq("workspace_id", ws)
+          .eq("company_id", lead.company_id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
   for (const r of [
     assessments,
     notes,
@@ -232,6 +269,7 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
     usage,
     jobs,
     research,
+    researchRun,
   ]) {
     if (r.error) throw toAppError(r.error);
   }
@@ -316,7 +354,21 @@ export async function getLeadDetail(ctx: Ctx, leadId: string): Promise<LeadDetai
       excerpt: r.excerpt,
       retrievedAt: r.retrieved_at,
       isSimulated: r.is_simulated,
+      researchId: r.research_id,
     })),
+    researchRun: researchRun.data
+      ? {
+          id: researchRun.data.id,
+          status: researchRun.data.status === "failed" ? "failed" : "completed",
+          findings: parseFindings(researchRun.data.findings),
+          skipped: parseSkipped(researchRun.data.skipped),
+          pagesUsed: researchRun.data.pages_used,
+          error: researchRun.data.error,
+          model: researchRun.data.model,
+          isSimulated: researchRun.data.is_simulated,
+          createdAt: researchRun.data.created_at,
+        }
+      : null,
     notes: (notes.data ?? []).map((n) => ({
       id: n.id,
       body: n.body,

@@ -105,6 +105,18 @@ export class ExecutionRecorder {
     }
   }
 
+  /** Records a step whose outcome the caller decided (e.g. a sub-task that reports instead of throwing). */
+  async record(
+    stepKey: string,
+    stepType: StepType,
+    status: "succeeded" | "failed" | "skipped",
+    startedAt: Date,
+    durationMs: number,
+    detail: Record<string, unknown>,
+  ) {
+    await this.event(stepKey, stepType, status, startedAt, Math.round(durationMs), detail);
+  }
+
   async skip(stepKey: string, stepType: StepType, reason: string) {
     await this.event(stepKey, stepType, "skipped", new Date(), 0, { reason });
   }

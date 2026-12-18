@@ -42,9 +42,13 @@ function formValues(formData: FormData): Record<string, string> {
 const idSchema = recordId;
 
 /** Enqueues qualification and runs it right after the response (inline driver). */
-async function startQualification(leadId: string, requestId: string) {
+async function startQualification(
+  leadId: string,
+  requestId: string,
+  options: { refreshResearch?: boolean } = {},
+) {
   const ctx = await requireMember("ai.run");
-  const { jobId } = await requestQualification(ctx, leadId, requestId);
+  const { jobId } = await requestQualification(ctx, leadId, requestId, options);
   after(() => runJob(jobId));
   return jobId;
 }
@@ -123,17 +127,24 @@ export async function setLeadsArchivedAction(
   }
 }
 
-export async function qualifyLeadAction(leadId: string, requestId: string): Promise<ActionResult> {
+export async function qualifyLeadAction(
+  leadId: string,
+  requestId: string,
+  refreshResearch = false,
+): Promise<ActionResult> {
   if (!idSchema.safeParse(leadId).success || !idSchema.safeParse(requestId).success) {
     return { ok: false, message: "Unknown lead." };
   }
   try {
-    await startQualification(leadId, requestId);
+    await startQualification(leadId, requestId, { refreshResearch: refreshResearch === true });
   } catch (error) {
     return { ok: false, message: userMessage(error) };
   }
   refresh();
-  return { ok: true, message: "Qualification started." };
+  return {
+    ok: true,
+    message: refreshResearch ? "Research and qualification started." : "Qualification started.",
+  };
 }
 
 export async function overrideScoreAction(
