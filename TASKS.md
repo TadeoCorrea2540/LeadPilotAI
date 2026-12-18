@@ -133,10 +133,18 @@ breakdown → draft → approve → simulated send → execution history), then 
 - Fixed along the way: screen-reader text inside the horizontally scrolling board widened the whole page (scroll box is now `relative`); snap scrolling pushed the first column against the screen edge (scroll padding).
 - Deferred: ordering cards by hand inside a column (no rank column; cards sort by score); filters on the board; WIP limits.
 
-### M10. Landing page
+### M10. Landing page ✅ (2026-12-17)
 
-- [ ] Nav, hero (real product preview), problems, capabilities, animated workflow explainer, interface previews, integrations, benefits, FAQ, final CTA, footer, "portfolio project" disclosure
-- **Accept:** no invented testimonials/logos/stats; Lighthouse a11y ≥ 95; 4 viewports reviewed.
+- [x] Sticky nav (Product, Features, How it works, Integrations, Sign in, Explore demo; sheet menu below 1024 px), skip link, theme toggle
+- [x] Hero with the spec's headline and CTAs, and a product preview drawn with the app's own components over fictional data (score total from the real scoring code), captioned as such
+- [x] Sections: problems, product previews (tabs: assessment, email approval, pipeline, workflow run), features, animated "how it works" (7 steps; pauses on hover/focus/off-screen, Pause button, none with reduced motion), integrations (Gmail, HubSpot, Google Calendar, n8n), benefits, FAQ (native `<details>`), final CTA, footer with source link and trademark note
+- [x] Honest build status: features, steps and integrations not built yet say "In development" (research M11, n8n M13, HubSpot M14, Calendar M15)
+- [x] Static route (`○ /`), no client data fetching; old placeholder home removed
+- **Accept:** ✔ no testimonials, logos, adoption numbers, awards or compliance claims (unit test scans the copy; sample emails only on `.example`). ✔ Lighthouse accessibility 100 (mobile and desktop; performance 92 mobile / 100 desktop, best practices 100, SEO 100). ✔ axe WCAG 2.1 AA + best practices: no violations, light and dark, at 4 viewports (E2E). ✔ 390/768/1440/1920 reviewed, light + dark, no horizontal overflow.
+- **Result:** 306 unit ✔ · 112 integration ✔ · 116 E2E ✔ · build ✔ · browser-checked 390/768/1440/1920, light + dark.
+- Fixed along the way: the logo's accessible text read "LeadPilotAI" (no space), which didn't match the home link's label (axe `label-content-name-mismatch`, every page); the explainer panel changed height between steps and pushed the page down (all panels now share one grid cell).
+- When M11, M13, M14 or M15 ships: flip its items in `src/lib/marketing/content.ts` to `AVAILABLE` — `tests/unit/marketing.test.ts` fails until you do.
+- Deferred: Open Graph image and per-page metadata (M21, with deployment); landing screenshot for the README (M22).
 
 ---
 

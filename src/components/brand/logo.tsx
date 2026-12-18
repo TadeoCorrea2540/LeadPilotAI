@@ -52,7 +52,7 @@ export function Logo({ className, compact = false, size = "md" }: LogoProps) {
       <LogoMark className={s.mark} title={compact ? "LeadPilot AI" : undefined} />
       {compact ? null : (
         <span className={cn("leading-none font-semibold tracking-tight text-foreground", s.text)}>
-          LeadPilot<span className="ml-1 font-medium text-ai-strong">AI</span>
+          LeadPilot <span className="font-medium text-ai-strong">AI</span>
         </span>
       )}
     </span>

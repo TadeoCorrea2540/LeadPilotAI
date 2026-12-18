@@ -271,3 +271,32 @@
 .workflow-diagram .react-flow__node a {
   pointer-events: auto;
 }
+
+/* Landing page */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-marketing]) {
+    scroll-behavior: smooth;
+  }
+}
+/* Hairline grid behind the hero, fading out from the top center. */
+.marketing-grid {
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, black 30%, transparent 100%);
+}
+/* Time left on the current step of the workflow explainer. */
+.explainer-progress {
+  animation-name: explainer-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes explainer-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
