@@ -175,6 +175,9 @@ Status columns use Postgres `CHECK` constraints (or enums where stable). Soft-ar
 | `audit_logs`                   | append-only: actor, action, entity, before/after (redacted), ip hash, correlation_id                                                                                                                                                                                                                                                                                                                       |
 | `webhook_receipts` _(added)_   | source, `idempotency_key` unique, signature timestamp, received_at — replay & duplicate prevention                                                                                                                                                                                                                                                                                                         |
 | `rate_limit_buckets` _(added)_ | key, window_start, count — Postgres-backed fixed-window limiter (no Redis dependency)                                                                                                                                                                                                                                                                                                                      |
+| `agent_conversations` _(M12)_  | owner user_id, title, `is_simulated`; private to their owner                                                                                                                                                                                                                                                                                                                                               |
+| `agent_messages` _(M12)_       | append-only: conversation_id, sequence, role, content blocks (jsonb, as sent to/received from the model), model, prompt_version                                                                                                                                                                                                                                                                            |
+| `agent_tool_calls` _(M12)_     | append-only: tool name, validated input, status succeeded/failed/denied, summary, duration; kept when the chat is deleted                                                                                                                                                                                                                                                                                  |
 
 **Transactions:** multi-row state transitions are SQL functions (`security invoker`) called
 via RPC so they are atomic: `move_lead_stage`, `approve_email_draft`, `edit_email_draft`
@@ -251,7 +254,16 @@ interface AIProvider {
     model: string;
     maxTokens: number;
   }): Promise<AIResult<T>>;
-  streamChat(req: ChatRequest): AsyncIterable<ChatEvent>; // agent page, tool use
+}
+// Agent page: one model turn per call; the app owns the tool loop (services/agent/chat.ts).
+interface AgentModel {
+  turn(req: { model; system; messages; tools; maxTokens; effort; onText(delta) }): Promise<{
+    content: ContentBlock[]; // replayed unchanged next turn (thinking blocks included)
+    stopReason: "end_turn" | "tool_use" | "max_tokens" | "refusal" | "other";
+    usage: TokenUsage;
+    model: string;
+    latencyMs: number;
+  }>;
 }
 type AIResult<T> = {
   data: T;
@@ -343,11 +355,36 @@ built from the company record; any other domain is skipped with a reason rather 
 tries to instruct AI readers: it is flagged in the UI and changes neither the output schema nor
 any action (unit, integration and E2E tests).
 
-**AI Agent (chat)**: Anthropic tool-use loop owned by the app (manual loop so every tool call
-is authorized and logged). Tools are narrow, Zod-validated, read-mostly and workspace-scoped:
-`list_leads`, `get_lead`, `get_assessment`, `pipeline_stats`, `draft_email` (creates a
-_pending_ draft only), `request_qualification` (enqueues a job). No SQL, no credentials,
-no sending, no booking, no workflow edits. Tool results are treated as data.
+**AI Agent (M12)**: `/app/agent` shows agent status, processed leads, current jobs, AI usage
+with est. cost, recent qualification runs, research findings, the review queue and the agent's
+tool-call log, next to a streamed chat.
+
+- **Loop owned by the app** (`services/agent/chat.ts`): `POST /api/agent/chat` (session
+  cookie, same-origin check, JSON only) checks the role and a per-person limit (40
+  questions/hour), then streams NDJSON events (`conversation`, `text`, `tool_call`,
+  `tool_result`, `notice`, `done`, `error`). Each model turn may ask for tools; each call is
+  validated (Zod, strict), authorized with the caller's role, run through the normal services
+  (so RLS and audit logs apply), logged in `agent_tool_calls`, and answered. At most 6 model
+  turns per question; a refusal or `max_tokens` stops the loop before any tool runs.
+- **Tools** (`lib/ai/agent/tools.ts`): `list_leads`, `get_lead`, `get_assessment`,
+  `pipeline_stats` (read, `data.view`), `draft_email` (queues a draft that waits for approval)
+  and `request_qualification` (queues a job), both `ai.run`. There is no tool for SQL,
+  credentials, sending, booking, workflow edits or record changes. Unknown tools are denied;
+  lookups of another workspace's ids fail as "not found". Lead-written text, notes and
+  web-derived findings go to the model inside `<untrusted_source>` tags after our own JSON.
+- **Live model**: Messages API streaming with `AI_MODEL_AGENT` (default Opus 5.5), effort
+  `medium`, adaptive thinking, automatic prompt caching and server-side refusal fallbacks;
+  assistant turns are stored and replayed exactly as returned. Prompt `agent/v1`.
+- **Simulated agent** (demo workspaces always; installs without a key): a keyword planner that
+  calls the same tools through the same loop and writes its answer only from their results.
+  It recognizes the spec's example questions plus "tell me about / draft / re-qualify <lead>".
+  The chat, each answer and the usage rows say Simulated; cost is $0.
+- **Storage**: `agent_conversations` (private to their owner), `agent_messages` (append-only,
+  replayable history), `agent_tool_calls` (append-only; the person and admins can read; kept
+  with `conversation_id = null` when a chat is deleted). Rows are written with the person's
+  own session, so a forged row could only describe that person (same trust model as
+  `audit_logs`). Every model call records an `ai_usage_events` row (`request_type='agent'`,
+  correlation id = conversation).
 
 ---
 
@@ -537,3 +574,6 @@ the n8n JSON in `n8n/workflows/` (M13) will be checked against it too):
 | D66 | 2026-12-17 | Research writes go only through `record_company_research` (service role); members lost INSERT on `research_sources`; runs are append-only in `company_research`                                       | Nothing a member types can pose as a fetched page; findings, sources and company enrichment land in one transaction                    |
 | D67 | 2026-12-17 | The model cites page ids, not URLs; the app maps ids to the URLs it fetched and drops uncited items                                                                                                   | A page cannot make the model cite or link an address that was never fetched                                                            |
 | D68 | 2026-12-17 | Simulated research exists only for `.example` domains, generated from the company record; real domains are skipped unless live fetching is enabled                                                    | Never presents invented facts about a real company; the demo still shows the whole flow, including a prompt-injection fixture          |
+| D69 | 2026-12-17 | Agent chat streams NDJSON from a route handler running a manual tool loop, not the SDK tool runner or Managed Agents                                                                                  | Every call must be authorized with the person's role and logged before its result reaches the model; the loop stays inside the app     |
+| D70 | 2026-12-17 | The simulated agent is a keyword planner that uses the real tools and loop, not canned answers                                                                                                        | Demo answers come from the visitor's own workspace data; tests exercise the same validation, logging and usage paths as live           |
+| D71 | 2026-12-17 | Agent tool calls are append-only and outlive the conversation (`on delete set null`); admins can read everyone's                                                                                      | People can delete their chats without erasing the record of what the agent did on their behalf                                         |

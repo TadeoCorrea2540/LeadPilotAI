@@ -62,7 +62,8 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
   checks the role; throw `PermanentJobError` for non-retryable failures.
 - UUID PKs, `workspace_id` on every tenant table, timestamptz UTC, `CHECK`ed status values,
   `archived_at` for soft archive. RLS on every exposed table — add policies in the same migration.
-- Append-only tables (`audit_logs`, `pipeline_events`, `email_approvals`, `lead_assessments`)
+- Append-only tables (`audit_logs`, `pipeline_events`, `email_approvals`, `lead_assessments`,
+  `company_research`, `agent_messages`, `agent_tool_calls`)
   get no update/delete policies.
 - Migrations are forward-only; never edit an applied migration. Regenerate types after schema changes.
 - No secrets in tables. Never log secrets; use `logger` (auto-redacts).

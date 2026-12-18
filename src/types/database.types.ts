@@ -3,6 +3,161 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      agent_conversations: {
+        Row: {
+          created_at: string;
+          id: string;
+          is_simulated: boolean;
+          title: string;
+          updated_at: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          is_simulated?: boolean;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          is_simulated?: boolean;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "agent_conversations_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      agent_messages: {
+        Row: {
+          content: NonNullable<Json>;
+          conversation_id: string;
+          created_at: string;
+          id: string;
+          is_simulated: boolean;
+          model: string | null;
+          prompt_version: string | null;
+          role: string;
+          sequence: number;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          content: NonNullable<Json>;
+          conversation_id: string;
+          created_at?: string;
+          id?: string;
+          is_simulated?: boolean;
+          model?: string | null;
+          prompt_version?: string | null;
+          role: string;
+          sequence: number;
+          workspace_id: string;
+        };
+        Update: {
+          content?: NonNullable<Json>;
+          conversation_id?: string;
+          created_at?: string;
+          id?: string;
+          is_simulated?: boolean;
+          model?: string | null;
+          prompt_version?: string | null;
+          role?: string;
+          sequence?: number;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "agent_messages_workspace_id_conversation_id_fkey";
+            columns: ["workspace_id", "conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "agent_conversations";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "agent_messages_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      agent_tool_calls: {
+        Row: {
+          conversation_id: string | null;
+          created_at: string;
+          duration_ms: number | null;
+          id: string;
+          input: NonNullable<Json>;
+          is_simulated: boolean;
+          status: string;
+          summary: string | null;
+          tool_name: string;
+          tool_use_id: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          conversation_id?: string | null;
+          created_at?: string;
+          duration_ms?: number | null;
+          id?: string;
+          input?: NonNullable<Json>;
+          is_simulated?: boolean;
+          status: string;
+          summary?: string | null;
+          tool_name: string;
+          tool_use_id: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        Update: {
+          conversation_id?: string | null;
+          created_at?: string;
+          duration_ms?: number | null;
+          id?: string;
+          input?: NonNullable<Json>;
+          is_simulated?: boolean;
+          status?: string;
+          summary?: string | null;
+          tool_name?: string;
+          tool_use_id?: string;
+          user_id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "agent_tool_calls_workspace_id_conversation_id_fkey";
+            columns: ["workspace_id", "conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "agent_conversations";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "agent_tool_calls_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_usage_events: {
         Row: {
           cache_read_tokens: number;

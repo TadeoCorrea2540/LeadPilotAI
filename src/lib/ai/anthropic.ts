@@ -10,10 +10,10 @@ import type { AiProvider, AiUsage, StructuredRequest, StructuredResult } from ".
  * `fallbacks: "default"` so a safety refusal is retried by the API on a model
  * chosen for that refusal category. Haiku has no server-side fallback.
  */
-const FALLBACK_MODELS = /^claude-(opus-5(-5)?|sonnet-5-5|fable-5-[12]|mythos-5-[12])$/;
-const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+export const FALLBACK_MODELS = /^claude-(opus-5(-5)?|sonnet-5-5|fable-5-[12]|mythos-5-[12])$/;
+export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
-function usageOf(u: {
+export function usageOf(u: {
   input_tokens: number;
   output_tokens: number;
   cache_read_input_tokens?: number | null;
@@ -27,7 +27,7 @@ function usageOf(u: {
   };
 }
 
-function codeFor(error: unknown): AiErrorCode {
+export function codeFor(error: unknown): AiErrorCode {
   if (error instanceof Anthropic.RateLimitError) return "rate_limited";
   if (error instanceof Anthropic.APIConnectionTimeoutError) return "timeout";
   if (error instanceof Anthropic.APIConnectionError) return "network";

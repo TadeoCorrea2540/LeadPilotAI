@@ -40,6 +40,26 @@ beforeAll(async () => {
   await admin
     .from("notifications")
     .insert({ workspace_id: wsB, user_id: ownerB.id, type: "test", title: "B only" });
+  const { data: chat } = await admin
+    .from("agent_conversations")
+    .insert({ workspace_id: wsB, user_id: ownerB.id, title: "B only" })
+    .select("id")
+    .single();
+  await admin.from("agent_messages").insert({
+    workspace_id: wsB,
+    conversation_id: chat!.id,
+    sequence: 0,
+    role: "user",
+    content: [{ type: "text", text: "B only" }],
+  });
+  await admin.from("agent_tool_calls").insert({
+    workspace_id: wsB,
+    conversation_id: chat!.id,
+    user_id: ownerB.id,
+    tool_use_id: "toolu_b",
+    tool_name: "list_leads",
+    status: "succeeded",
+  });
 });
 
 afterAll(cleanup);

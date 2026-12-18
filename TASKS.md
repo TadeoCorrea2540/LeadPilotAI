@@ -164,11 +164,17 @@ breakdown → draft → approve → simulated send → execution history), then 
 - Fixed along the way: workflow run history had no tie-breaker, so seeded runs with the same start time could swap places between requests (flaky E2E); demo counts are now 51 leads / 19 companies.
 - **Accept:** ✔ SSRF tests pass (80 unit: blocked ranges, URL forms incl. decimal/hex/octal IPv4, metadata and private-name redirects, rebinding, loops, size and gzip bomb, timeouts, content types). ✔ Prompt-injection fixture: wrapped once per page, output schema unchanged, no score/approval/send, flagged in the UI (unit + integration + E2E).
 
-### M12. AI Agent page
+### M12. AI Agent page ✅ (2026-12-17)
 
-- [ ] Status, runs, processed counts, current tasks, usage & est. cost, findings, review queue
-- [ ] Chat with streamed responses; narrow tools (list/get leads, assessment, stats, draft, request qualification)
-- **Accept:** agent cannot send/book/run SQL; tool calls logged; cross-workspace lookups return nothing.
+- [x] Status, runs, processed counts, current tasks, usage & est. cost, findings, review queue, tool-call log, what the agent can and cannot do
+- [x] Chat with streamed responses (NDJSON from `POST /api/agent/chat`, same-origin + session, 40 questions/person/hour); saved conversations, reopen/delete, stop button
+- [x] Narrow tools (list/get leads, assessment, stats, draft, request qualification): Zod-strict input, role-checked per call, run through the normal services, logged in `agent_tool_calls` (D69, D71)
+- [x] Live model: streaming Messages API, `AI_MODEL_AGENT`, effort medium, prompt caching, refusal fallbacks; prompt `agent/v1`; usage recorded as `agent`
+- [x] Simulated agent for demo / no key: keyword planner over the real tools and loop, labeled Simulated everywhere, $0 (D70)
+- [x] Third-party text (lead message, notes, research findings) reaches the model wrapped as untrusted; answers render as escaped text (bold and lists only)
+- **Result:** 436 unit ✔ · 143 integration ✔ · 124 E2E ✔ · build ✔ · browser-checked 390 dark, 768 light, 1440 dark (demo workspace: prioritize, explain a cold lead, "this lead" follow-up, draft request, reload).
+- Not verified: the live Anthropic path end to end (no API key configured yet); its request shape is checked by the SDK types.
+- **Accept:** ✔ No tool can send, book, run SQL, read credentials or change workflows; unknown tools are denied, the only writes queue a draft (pending approval) or a qualification job (unit + integration). ✔ Every tool call is logged, append-only, and kept when a chat is deleted (integration + E2E). ✔ Another workspace's lead ids return "not found" and searches return nothing (integration); agent tables are in the tenant-isolation suite.
 
 ---
 
