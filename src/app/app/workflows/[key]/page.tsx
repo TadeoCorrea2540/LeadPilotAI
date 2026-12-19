@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import { SOURCE_URL } from "@/features/marketing/site-footer";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
+  ExternalLink,
   CircleCheck,
   CircleDashed,
   CircleX,
@@ -105,7 +107,7 @@ async function WorkflowView({ params, searchParams }: Props) {
         />
       </div>
 
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <dt className="text-xs text-muted-foreground">Trigger</dt>
           <dd>{workflow.trigger}</dd>
@@ -117,6 +119,27 @@ async function WorkflowView({ params, searchParams }: Props) {
         <div>
           <dt className="text-xs text-muted-foreground">Status</dt>
           <dd>{impl.note}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">n8n</dt>
+          <dd>
+            {workflow.n8nFile ? (
+              <a
+                href={`${SOURCE_URL}/blob/main/n8n/workflows/${workflow.n8nFile}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-xs text-primary underline-offset-4 hover:underline"
+              >
+                {workflow.n8nFile}
+                <ExternalLink className="size-3" aria-hidden />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            ) : (
+              <span className="text-muted-foreground">
+                {impl.kind === "planned" ? `Arrives with ${impl.milestone}` : "App only"}
+              </span>
+            )}
+          </dd>
         </div>
       </dl>
 

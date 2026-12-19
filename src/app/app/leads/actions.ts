@@ -10,7 +10,7 @@ import { requireMember } from "@/lib/auth/session";
 import { userMessage } from "@/lib/db/errors";
 import { fieldErrorsOf, type FormState } from "@/lib/validation/auth";
 import { leadInputSchema, noteSchema, overrideSchema } from "@/lib/validation/lead";
-import { runJob } from "@/services/jobs/worker";
+import { dispatchJob } from "@/services/jobs/dispatch";
 import {
   addLeadNote,
   createLead,
@@ -41,7 +41,7 @@ function formValues(formData: FormData): Record<string, string> {
 
 const idSchema = recordId;
 
-/** Enqueues qualification and runs it right after the response (inline driver). */
+/** Enqueues qualification and starts it right after the response (inline or n8n driver). */
 async function startQualification(
   leadId: string,
   requestId: string,
@@ -49,7 +49,7 @@ async function startQualification(
 ) {
   const ctx = await requireMember("ai.run");
   const { jobId } = await requestQualification(ctx, leadId, requestId, options);
-  after(() => runJob(jobId));
+  after(() => dispatchJob(jobId));
   return jobId;
 }
 

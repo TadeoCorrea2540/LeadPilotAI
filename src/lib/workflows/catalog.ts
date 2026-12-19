@@ -65,6 +65,11 @@ export type WorkflowDefinition = {
   trigger: string;
   sideEffects: string;
   implementation: Implementation;
+  /**
+   * Importable n8n definition (in `n8n/workflows/`). With ORCHESTRATOR_DRIVER=n8n,
+   * n8n sequences the run and calls the app for the steps.
+   */
+  n8nFile?: string;
   /** In order. Edges connect each node to the next. */
   nodes: WorkflowNode[];
 };
@@ -92,10 +97,10 @@ export const WORKFLOWS: readonly WorkflowDefinition[] = [
     trigger: "Signed webhook or web form",
     sideEffects: "None outside the app",
     implementation: {
-      kind: "planned",
-      milestone: "M13",
-      note: "Leads are created by hand today; the webhook and form arrive in M13.",
+      kind: "app",
+      note: "Signed webhook per workspace (Settings → Lead webhook), or through n8n.",
     },
+    n8nFile: "a-lead-ingestion.json",
     nodes: [
       {
         id: "receive",
@@ -142,7 +147,8 @@ export const WORKFLOWS: readonly WorkflowDefinition[] = [
     summary: "Scores a lead in five categories with cited evidence; the app computes the total.",
     trigger: "New lead, the Qualify button, or a retry",
     sideEffects: "AI provider and company research",
-    implementation: { kind: "app", note: "Runs in the app (inline job worker)." },
+    implementation: { kind: "app", note: "Runs in the app worker, or sequenced by n8n." },
+    n8nFile: "b-research-qualification.json",
     nodes: [
       {
         id: "qualification_job",
@@ -231,7 +237,8 @@ export const WORKFLOWS: readonly WorkflowDefinition[] = [
     summary: "Writes a personalized first reply and checks it for unsupported claims. Never sends.",
     trigger: "Someone clicks Draft email or Regenerate",
     sideEffects: "AI provider",
-    implementation: { kind: "app", note: "Runs in the app (inline job worker)." },
+    implementation: { kind: "app", note: "Runs in the app worker, or sequenced by n8n." },
+    n8nFile: "d-email-draft.json",
     nodes: [
       {
         id: "draft_request",
@@ -286,7 +293,8 @@ export const WORKFLOWS: readonly WorkflowDefinition[] = [
       "Sends one approved email. Simulated in demo; never retried when the outcome is unclear.",
     trigger: "Send, after approval of the exact version and recipient",
     sideEffects: "Gmail send (simulated in demo)",
-    implementation: { kind: "app", note: "Runs in the app (inline job worker)." },
+    implementation: { kind: "app", note: "Runs in the app worker, or sequenced by n8n." },
+    n8nFile: "d2-email-delivery.json",
     nodes: [
       {
         id: "send_request",

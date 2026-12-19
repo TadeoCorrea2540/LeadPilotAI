@@ -23,7 +23,12 @@ import { recordId } from "@/lib/validation/ids";
 import type { Json } from "@/types/database.types";
 import { generateWithUsage } from "@/services/ai/usage";
 import { ExecutionRecorder } from "@/services/jobs/execution";
-import { PermanentJobError, type Job, type JobHandler } from "@/services/jobs/types";
+import {
+  orchestrationOf,
+  PermanentJobError,
+  type Job,
+  type JobHandler,
+} from "@/services/jobs/types";
 import { loadDraftContext, senderNameFor } from "./context";
 
 const draftPayload = z.object({
@@ -62,6 +67,7 @@ export const generateDraftHandler: JobHandler = async (db, job, deps) => {
     leadId,
     correlationId: job.correlation_id,
     isSimulated: provider.simulated,
+    ...orchestrationOf(deps),
   });
 
   try {
@@ -236,6 +242,7 @@ export const sendEmailHandler: JobHandler = async (db, job, deps) => {
     leadId: job.lead_id,
     correlationId: job.correlation_id,
     isSimulated: sender.simulated,
+    ...orchestrationOf(deps),
   });
 
   try {

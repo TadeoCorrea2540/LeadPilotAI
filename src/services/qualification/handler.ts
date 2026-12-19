@@ -19,7 +19,7 @@ import { researchDecision } from "@/lib/research/policy";
 import type { Json } from "@/types/database.types";
 import { generateWithUsage } from "@/services/ai/usage";
 import { ExecutionRecorder } from "@/services/jobs/execution";
-import { PermanentJobError, type JobHandler } from "@/services/jobs/types";
+import { orchestrationOf, PermanentJobError, type JobHandler } from "@/services/jobs/types";
 import { researchCompany } from "@/services/research/research";
 
 const payloadSchema = z.object({
@@ -62,11 +62,17 @@ export const qualifyLeadHandler: JobHandler = async (db, job, deps) => {
   const exec = await ExecutionRecorder.start(db, {
     workspaceId: ws,
     workflowKey: "research_qualification",
-    trigger: job.attempts > 1 ? "retry" : "manual",
+    trigger:
+      job.attempts > 1
+        ? "retry"
+        : (job.payload as { trigger?: unknown } | null)?.trigger === "webhook"
+          ? "webhook"
+          : "manual",
     jobId: job.id,
     leadId,
     correlationId: job.correlation_id,
     isSimulated: provider.simulated,
+    ...orchestrationOf(deps),
   });
 
   try {

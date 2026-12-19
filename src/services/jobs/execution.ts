@@ -31,8 +31,11 @@ export class ExecutionRecorder {
       trigger: "webhook" | "manual" | "schedule" | "system" | "retry";
       jobId?: string;
       leadId?: string | null;
-      correlationId?: string;
+      correlationId?: string | null;
       isSimulated: boolean;
+      /** Who sequenced the run: the app's own worker (default) or n8n. */
+      driver?: "inline" | "n8n";
+      n8nExecutionId?: string | null;
     },
   ): Promise<ExecutionRecorder> {
     const { data, error } = await db
@@ -40,7 +43,8 @@ export class ExecutionRecorder {
       .insert({
         workspace_id: init.workspaceId,
         workflow_key: init.workflowKey,
-        driver: "inline",
+        driver: init.driver ?? "inline",
+        n8n_execution_id: init.n8nExecutionId?.slice(0, 64) ?? null,
         trigger: init.trigger,
         status: "running",
         job_id: init.jobId ?? null,
@@ -121,10 +125,11 @@ export class ExecutionRecorder {
     await this.event(stepKey, stepType, "skipped", new Date(), 0, { reason });
   }
 
-  async finish(status: ExecutionStatus, error?: string) {
+  async finish(status: ExecutionStatus, error?: string, link?: { leadId?: string | null }) {
     const { error: dbError } = await this.db
       .from("workflow_executions")
       .update({
+        ...(link?.leadId ? { lead_id: link.leadId } : {}),
         status,
         error: error ? error.slice(0, 1000) : null,
         finished_at: new Date().toISOString(),

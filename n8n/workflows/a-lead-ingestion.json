@@ -1,0 +1,155 @@
+{
+  "name": "LeadPilot · A · Lead ingestion",
+  "nodes": [
+    {
+      "id": "9b15dc86-46ea-408d-ab82-b62a431775cc",
+      "name": "Receive lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "12bf967d-3cc0-461f-a1ef-b5d8477cbbbe",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadpilot-a-lead",
+        "responseMode": "responseNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "notes": "A form or tool posts a lead here. Protected with a Header Auth credential.\nLeadPilot steps: none",
+      "notesInFlow": true
+    },
+    {
+      "id": "a3222120-d166-4e7d-a782-82c000c47719",
+      "name": "Sign for LeadPilot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Builds the lead for LeadPilot and signs it with this workspace's webhook key\n// (Settings → Lead webhook in the app). Unknown fields are dropped.\nconst crypto = require('crypto');\nconst input = $input.first().json.body || {};\nconst pick = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);\nconst lead = {\n  external_id: pick(input.external_id) ?? pick(input.id),\n  source: 'form',\n  full_name: pick(input.full_name) ?? pick(input.name),\n  email: pick(input.email),\n  job_title: pick(input.job_title),\n  phone: pick(input.phone),\n  company_name: pick(input.company_name) ?? pick(input.company),\n  website: pick(input.website),\n  message: pick(input.message),\n  budget: pick(input.budget),\n};\nconst body = JSON.stringify(lead);\nconst key = String($env.LEADPILOT_LEAD_WEBHOOK_KEY || '');\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto.createHmac('sha256', key).update(timestamp + '.' + body).digest('hex');\n// A resent form with the same external id gets the first answer back.\nconst idempotencyKey = lead.external_id\n  ? 'form:' + String(lead.external_id).replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 150)\n  : 'n8n-execution:' + $execution.id;\nreturn [{ json: { body, timestamp, signature, idempotencyKey } }];"
+      },
+      "notes": "Maps the fields and signs with the workspace's webhook key.\nLeadPilot steps: none"
+    },
+    {
+      "id": "a44c2297-84b5-47f4-aa6b-b9974355f575",
+      "name": "Send to LeadPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/webhooks/leads/{{ $env.LEADPILOT_WORKSPACE_ID }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lp-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lp-signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "x-lp-idempotency-key",
+              "value": "={{ $json.idempotencyKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "notes": "LeadPilot checks the signature, validates, deduplicates, creates the lead and queues qualification.\nLeadPilot steps: receive, validate_payload, deduplicate, create_lead, handoff_qualification",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "a6ef33b1-a448-4dee-a73a-b255ed978ad0",
+      "name": "Reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "notes": "Passes LeadPilot's answer back (201 created, 200 duplicate, 422 invalid).\nLeadPilot steps: none"
+    }
+  ],
+  "connections": {
+    "Receive lead": {
+      "main": [
+        [
+          {
+            "node": "Sign for LeadPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign for LeadPilot": {
+      "main": [
+        [
+          {
+            "node": "Send to LeadPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to LeadPilot": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "leadpilot": {
+      "description": "Receives a lead from a form or tool (Header Auth) and forwards it to LeadPilot's signed lead webhook.",
+      "generatedBy": "scripts/generate-n8n-workflows.mts"
+    }
+  },
+  "tags": []
+}

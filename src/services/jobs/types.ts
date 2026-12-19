@@ -18,7 +18,15 @@ export type JobDeps = {
   aiProvider?: AiProvider;
   /** Overrides the email sender chosen for the workspace (tests). */
   emailSender?: EmailSender;
+  /** Set when n8n sequenced this run (its callback); recorded on the execution. */
+  orchestration?: { driver: "n8n"; n8nExecutionId: string | null };
 };
+
+/** Driver fields for `ExecutionRecorder.start`. */
+export const orchestrationOf = (deps: JobDeps) => ({
+  driver: deps.orchestration?.driver ?? ("inline" as const),
+  n8nExecutionId: deps.orchestration?.n8nExecutionId ?? null,
+});
 
 export type JobHandler = (db: DbClient, job: Job, deps: JobDeps) => Promise<JobOutcome>;
 

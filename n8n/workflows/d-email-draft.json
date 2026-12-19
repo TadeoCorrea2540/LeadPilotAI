@@ -1,0 +1,268 @@
+{
+  "name": "LeadPilot · D · Email draft generation",
+  "nodes": [
+    {
+      "id": "7a5e670e-54c5-4663-a8a8-976936b58ea7",
+      "name": "Draft request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "1bb6e855-5904-479c-a671-413d9dec883b",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadpilot-d-draft",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "LeadPilot hands over a queued ai.email_draft job.\nLeadPilot steps: draft_request",
+      "notesInFlow": true
+    },
+    {
+      "id": "67267453-d476-49bd-a29f-af041a8b7c7b",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Checks that LeadPilot sent this request (HMAC-SHA256 with APP_TO_N8N_SECRET).\n// The app signs timestamp + \".\" + JSON.stringify(body); parsing and\n// re-serializing its compact JSON gives the same text back.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_APP_TO_N8N_SECRET || '');\nconst headers = item.headers || {};\nconst body = item.body || {};\nconst ts = String(headers['x-lp-timestamp'] || '');\nconst received = String(headers['x-lp-signature'] || '');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + JSON.stringify(body)).digest('hex');\nconst fresh = /^\\d{1,12}$/.test(ts) && Math.abs(Date.now() / 1000 - Number(ts)) <= 300;\n// Compare hashes so the check takes the same time whatever was received.\nconst same = crypto.timingSafeEqual(\n  crypto.createHash('sha256').update(expected).digest(),\n  crypto.createHash('sha256').update(received).digest(),\n);\nconst valid = secret.length >= 32 && fresh && same;\nreturn [{ json: {\n  valid,\n  job_id: valid ? String(body.job_id || '') : '',\n  job_type: valid ? String(body.job_type || '') : '',\n  correlation_id: valid ? (body.correlation_id || null) : null,\n} }];"
+      },
+      "notes": "HMAC-SHA256 with APP_TO_N8N_SECRET, ±5 minutes.\nLeadPilot steps: none"
+    },
+    {
+      "id": "239c5e89-055d-4967-aab8-7def722641cd",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5be19190-3012-4361-ab7b-235901b12bfe",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Unsigned or stale requests stop here.\nLeadPilot steps: none"
+    },
+    {
+      "id": "67f23c95-40a6-4e63-abda-db35c5cede12",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": true, \"job_id\": $json.job_id } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "notes": "Tells the app n8n took the job.\nLeadPilot steps: none"
+    },
+    {
+      "id": "34b9baa7-a2cf-47a7-a8eb-c8b266538e8a",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": \"unauthorized\" } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "notes": "Bad or missing signature.\nLeadPilot steps: none"
+    },
+    {
+      "id": "33812cbd-5211-4c0f-abd6-d31c5211de71",
+      "name": "Sign callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Signs the callback that asks LeadPilot to run the job (N8N_TO_APP_SECRET).\n// A retry of this node sends the same key, so the app answers it only once.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_N8N_TO_APP_SECRET || '');\nconst body = JSON.stringify({ job_id: item.job_id, n8n_execution_id: String($execution.id) });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\nreturn [{ json: { body, timestamp, signature, idempotencyKey: 'n8n:' + $execution.id + ':' + item.job_id } }];"
+      },
+      "notes": "Signs the run request with N8N_TO_APP_SECRET.\nLeadPilot steps: none"
+    },
+    {
+      "id": "d494d660-86c7-4f4b-aecc-b9b6c4374a69",
+      "name": "Run in LeadPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/jobs/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lp-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lp-signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "x-lp-idempotency-key",
+              "value": "={{ $json.idempotencyKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot loads the context, drafts with AI, validates and saves the draft (never sends).\nLeadPilot steps: load_context, generate_draft, validate_draft, save_draft",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "888739a3-9ed8-46c4-add0-18ba83912345",
+      "name": "Waits for approval",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {},
+      "notes": "A person approves the draft in LeadPilot's Email Center; that starts D2.\nLeadPilot steps: human_approval",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Draft request": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign callback": {
+      "main": [
+        [
+          {
+            "node": "Run in LeadPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run in LeadPilot": {
+      "main": [
+        [
+          {
+            "node": "Waits for approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "leadpilot": {
+      "description": "Runs a queued draft job. The draft waits for a person to approve it; nothing is sent here.",
+      "generatedBy": "scripts/generate-n8n-workflows.mts"
+    }
+  },
+  "tags": []
+}

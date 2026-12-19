@@ -28,6 +28,9 @@ npm run dev           # http://localhost:3000
 Open `/demo` to explore a private copy of the fictional sample workspace, or sign up at
 `/sign-up` (local email confirmation is off; emails go to Mailpit at http://127.0.0.1:54324).
 
+Optional: run the automation workflows in a local n8n (`docker compose up -d n8n`) and send leads
+to the signed lead webhook. Setup, import steps and the HTTP contract: [n8n/README.md](n8n/README.md).
+
 ## Tests
 
 ```bash
@@ -41,3 +44,5 @@ npm run test:e2e          # Playwright at 4 viewports (run `npm run build` first
 - Row Level Security on every table; tenant isolation is covered by integration tests for each table.
 - Secrets live only in server environment variables, never in the database or browser bundles.
 - Emails and calendar events are never sent without an explicit in-app approval.
+- Inbound webhooks and n8n callbacks are HMAC-signed, time-limited and idempotent; a repeated
+  delivery returns the original answer instead of creating a second lead.

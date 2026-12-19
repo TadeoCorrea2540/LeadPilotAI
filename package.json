@@ -24,6 +24,7 @@
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local --schema public > src/types/database.types.ts && prettier --write src/types/database.types.ts",
     "db:seed:generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-demo-seed.mts",
+    "n8n:generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-n8n-workflows.mts && prettier --write n8n/workflows",
     "db:env": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sync-local-env.mts"
   },
   "dependencies": {

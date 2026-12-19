@@ -184,8 +184,8 @@ export const INTEGRATIONS: readonly {
     key: "n8n",
     name: "n8n",
     role: "Workflow automation",
-    body: "Workflows ship as importable n8n definitions, called through signed webhooks with replay protection. The app shows each workflow's diagram and runs.",
-    status: inDevelopment("M13"),
+    body: "Lead intake, qualification and email workflows ship as importable n8n definitions, called through signed webhooks with replay protection. The app shows each workflow's diagram and runs.",
+    status: AVAILABLE,
   },
 ];
 

@@ -1298,7 +1298,11 @@ export type Database = {
         Row: {
           id: string;
           idempotency_key: string;
+          lead_id: string | null;
+          processed_at: string | null;
           received_at: string;
+          request_hash: string | null;
+          result: Json | null;
           signature_timestamp: string | null;
           source: string;
           status: string;
@@ -1308,7 +1312,11 @@ export type Database = {
         Insert: {
           id?: string;
           idempotency_key: string;
+          lead_id?: string | null;
+          processed_at?: string | null;
           received_at?: string;
+          request_hash?: string | null;
+          result?: Json | null;
           signature_timestamp?: string | null;
           source: string;
           status?: string;
@@ -1317,13 +1325,24 @@ export type Database = {
         Update: {
           id?: string;
           idempotency_key?: string;
+          lead_id?: string | null;
+          processed_at?: string | null;
           received_at?: string;
+          request_hash?: string | null;
+          result?: Json | null;
           signature_timestamp?: string | null;
           source?: string;
           status?: string;
           workspace_id?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "webhook_receipts_lead_fk";
+            columns: ["workspace_id", "lead_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["workspace_id", "id"];
+          },
           {
             foreignKeyName: "webhook_receipts_workspace_id_fkey";
             columns: ["workspace_id"];
@@ -1765,6 +1784,10 @@ export type Database = {
       hit_rate_limit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
+      };
+      ingest_webhook_lead: {
+        Args: { p_correlation_id?: string; p_lead: Json; p_receipt_id: string };
+        Returns: Json;
       };
       is_member: {
         Args: { min_role?: Database["public"]["Enums"]["member_role"]; ws: string };

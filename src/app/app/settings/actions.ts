@@ -13,6 +13,7 @@ import {
 import { updateDisplayName } from "@/services/workspace/profile";
 import { renameWorkspace } from "@/services/workspace/workspaces";
 import { updateEmailSettings } from "@/services/email/drafts";
+import { revealLeadWebhookKey } from "@/services/ingestion/webhook-settings";
 
 export async function updateProfileAction(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = displayNameSchema.safeParse(Object.fromEntries(formData));
@@ -63,4 +64,14 @@ export async function updateEmailSettingsAction(
   }
   refresh();
   return { status: "success", message: "Email settings saved.", values };
+}
+
+export async function revealLeadWebhookKeyAction(): Promise<
+  { status: "success"; key: string } | { status: "error"; message: string }
+> {
+  try {
+    return { status: "success", key: await revealLeadWebhookKey(await requireMember("viewer")) };
+  } catch (error) {
+    return { status: "error", message: userMessage(error) };
+  }
 }

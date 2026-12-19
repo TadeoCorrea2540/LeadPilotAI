@@ -14,7 +14,14 @@ import { ROLE_LABELS, isRole } from "@/lib/auth/permissions";
 import { getEmailSettings } from "@/services/email/drafts";
 import { getProfile } from "@/services/workspace/profile";
 import { listMembers } from "@/services/workspace/workspaces";
-import { renameWorkspaceAction, updateEmailSettingsAction, updateProfileAction } from "./actions";
+import { LeadWebhookDetails } from "@/features/settings/lead-webhook";
+import { getLeadWebhookInfo } from "@/services/ingestion/webhook-settings";
+import {
+  renameWorkspaceAction,
+  revealLeadWebhookKeyAction,
+  updateEmailSettingsAction,
+  updateProfileAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -36,6 +43,7 @@ async function SettingsContent() {
     listMembers(ctx),
     getEmailSettings(ctx),
   ]);
+  const webhook = getLeadWebhookInfo(ctx);
   return (
     <div className="grid max-w-3xl gap-6">
       <Card>
@@ -97,6 +105,38 @@ async function SettingsContent() {
         </CardContent>
       </Card>
 
+      <Card data-testid="lead-webhook-card">
+        <CardHeader>
+          <CardTitle>
+            <h2>Lead webhook</h2>
+          </CardTitle>
+          <CardDescription>
+            Send leads from a form, n8n or another tool. Each request is signed: header{" "}
+            <code className="font-mono text-xs">X-LP-Timestamp</code> (unix seconds),{" "}
+            <code className="font-mono text-xs">X-LP-Signature</code> ={" "}
+            <code className="font-mono text-xs">sha256=</code>HMAC-SHA256 of timestamp, a dot and
+            the raw body, and a unique{" "}
+            <code className="font-mono text-xs">X-LP-Idempotency-Key</code>, so a repeated delivery
+            never creates a second lead. New leads are qualified automatically.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {webhook.configured ? (
+            <LeadWebhookDetails
+              url={webhook.url}
+              canReveal={webhook.canReveal}
+              reveal={revealLeadWebhookKeyAction}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Not configured on this deployment. Set{" "}
+              <code className="font-mono text-xs">LEAD_WEBHOOK_SECRET</code> on the server to turn
+              lead webhooks on.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>
@@ -129,7 +169,7 @@ async function SettingsContent() {
 function SettingsSkeleton() {
   return (
     <div className="grid max-w-3xl gap-6" aria-busy aria-label="Loading settings">
-      {[0, 1, 2].map((i) => (
+      {[0, 1, 2, 3].map((i) => (
         <Skeleton key={i} className="h-44 w-full" />
       ))}
     </div>

@@ -5,7 +5,7 @@ import { AppError, type DbErrorKind } from "@/lib/db/errors";
 import { logger } from "@/lib/logger";
 import { recordId } from "@/lib/validation/ids";
 import { startAgentChat, AGENT_LIMITS, type AgentEvent } from "@/services/agent/chat";
-import { runJob } from "@/services/jobs/worker";
+import { dispatchJob } from "@/services/jobs/dispatch";
 
 const bodySchema = z.object({
   conversationId: recordId.nullable().optional(),
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     run = await startAgentChat(ctx, {
       conversationId: body.conversationId ?? null,
       message: body.message,
-      onJobQueued: (jobId) => after(() => runJob(jobId)),
+      onJobQueued: (jobId) => after(() => dispatchJob(jobId)),
     });
   } catch (e) {
     if (e instanceof AppError) return error(STATUS[e.kind] ?? 500, e.message);

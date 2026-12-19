@@ -16,7 +16,7 @@ import {
   resolveDelivery,
   sendDraft,
 } from "@/services/email/drafts";
-import { runJob } from "@/services/jobs/worker";
+import { dispatchJob } from "@/services/jobs/dispatch";
 
 export type EmailActionResult =
   { ok: true; message: string; flags?: DraftFlag[] } | { ok: false; message: string };
@@ -64,7 +64,7 @@ export async function requestDraftAction(
     async () => {
       const ctx = await requireMember("ai.run");
       const { jobId } = await requestDraft(ctx, parsed.data, parsed.data.requestId);
-      after(() => runJob(jobId));
+      after(() => dispatchJob(jobId));
     },
     draftId ? "Regenerating the draft…" : "Drafting an email…",
   );
@@ -146,7 +146,7 @@ export async function sendDraftAction(
       parsed.data.draftId,
       parsed.data,
     );
-    after(() => runJob(jobId));
+    after(() => dispatchJob(jobId));
   }, "Sending…");
 }
 

@@ -12,10 +12,12 @@ test("workflow overview → diagram with per-step status → pick a run from his
   await page.goto("/app/workflows");
   await expect(page.getByRole("heading", { level: 1, name: "Workflows" })).toBeVisible();
   await expect(page.getByText("Demo data")).toBeVisible();
-  // Planned workflows say so; their numbers come from sample runs.
+  // Built workflows and planned ones say which they are; demo numbers come from sample runs.
   const ingestion = page.locator('a[data-workflow="lead_ingestion"]');
-  await expect(ingestion.getByText("Planned · M13")).toBeVisible();
+  await expect(ingestion.getByText("Runs in the app")).toBeVisible();
   await expect(ingestion.getByText("Simulated")).toBeVisible();
+  const crm = page.locator('a[data-workflow="crm_sync"]');
+  await expect(crm.getByText("Planned · M14")).toBeVisible();
 
   await page.locator('a[data-workflow="email_generation"]').click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("D · Email draft generation");
