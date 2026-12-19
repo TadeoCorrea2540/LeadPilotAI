@@ -432,8 +432,24 @@ for (const c of companies) {
   }
 }
 
-let slotHours = 26; // next free future appointment slot, hours after anchor
-let pastSlotHours = -30;
+/**
+ * Meetings fall on business days around the anchor, inside 9:00–16:00 UTC (the
+ * demo workspace's zone), one per day so they never overlap. Demo clones shift
+ * them by whole days and move weekend ones to Monday, keeping these hours.
+ */
+const meetingCounts = { future: 0, past: 0 };
+function meetingStart(future: boolean): Date {
+  const n = future ? meetingCounts.future++ : meetingCounts.past++;
+  const day = new Date(
+    Date.UTC(ANCHOR.getUTCFullYear(), ANCHOR.getUTCMonth(), ANCHOR.getUTCDate()),
+  );
+  for (let weekdays = -1; weekdays < n;) {
+    day.setUTCDate(day.getUTCDate() + (future ? 1 : -1));
+    if (day.getUTCDay() % 6 !== 0) weekdays++;
+  }
+  day.setUTCMinutes(9 * 60 + ((n * 5) % 14) * 30);
+  return day;
+}
 const usedNames = new Set<string>();
 
 function execution(
@@ -750,8 +766,7 @@ stagePlan.forEach((stage, i) => {
 
   // Appointments: upcoming for meeting_scheduled, past for won.
   if (stage === "meeting_scheduled" || stage === "won") {
-    const start =
-      stage === "won" ? hoursFromAnchor((pastSlotHours -= 26)) : hoursFromAnchor((slotHours += 23));
+    const start = meetingStart(stage !== "won");
     rows.appointments.push({
       id: uuid(),
       workspace_id: WS,

@@ -258,13 +258,13 @@ function jobWorkflow(opts: {
   name: string;
   description: string;
   path: string;
-  trigger: { name: string; note: string; step: string };
+  trigger: { name: string; note: string; step: string | string[] };
   run: { note: string; steps: string[] };
   after?: Node;
 }) {
   const { wf } = opts;
   const nodes = [
-    webhook(wf, opts.trigger.name, opts.path, notes(opts.trigger.note, [opts.trigger.step])),
+    webhook(wf, opts.trigger.name, opts.path, notes(opts.trigger.note, [opts.trigger.step].flat())),
     code(
       wf,
       "Verify signature",
@@ -395,6 +395,25 @@ jobWorkflow({
   run: {
     note: "LeadPilot maps the approved lead fields and upserts the HubSpot contact by email (simulated unless HUBSPOT_ACCESS_TOKEN is set). The HubSpot token never leaves the app.",
     steps: ["map_fields", "upsert_contact"],
+  },
+});
+
+// ── E. Appointment scheduling ────────────────────────────────────────────────
+jobWorkflow({
+  file: "e-appointment-scheduling.json",
+  wf: "e",
+  name: "LeadPilot · E · Appointment scheduling",
+  description:
+    "Runs a booking job after a person confirmed a free slot in LeadPilot. The event is created once; an unclear result waits for a person.",
+  path: "leadpilot-e-schedule",
+  trigger: {
+    name: "Meeting request",
+    note: "LeadPilot hands over a calendar.create job. A person already picked a free slot and confirmed it; the database holds the slot.",
+    step: ["meeting_request", "confirm_time"],
+  },
+  run: {
+    note: "LeadPilot re-checks the slot on the calendar, creates the event (simulated unless Google Calendar is enabled; never retried) and moves the lead to Meeting scheduled.",
+    steps: ["check_availability", "create_event", "update_pipeline"],
   },
 });
 

@@ -166,7 +166,7 @@ function Book() {
       <ul className="grid gap-3">
         <Row icon={CalendarCheck}>
           Intro call · Thu 10:00–10:30{" "}
-          <span className="text-muted-foreground">(lead&apos;s time zone)</span>
+          <span className="text-muted-foreground">(workspace time zone)</span>
         </Row>
         <Row icon={RefreshCw}>
           <span className="inline-flex flex-wrap items-center gap-2">

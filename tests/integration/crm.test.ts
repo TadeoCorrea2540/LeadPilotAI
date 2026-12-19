@@ -200,6 +200,7 @@ describe("crm.sync job", () => {
       .from("workflow_executions")
       .select("status, trigger, is_simulated, execution_events(step_key, status, detail)")
       .eq("job_id", jobId)
+      .order("sequence", { referencedTable: "execution_events" })
       .single();
     expect(run).toMatchObject({ status: "succeeded", trigger: "manual", is_simulated: true });
     expect(run!.execution_events.map((e) => [e.step_key, e.status])).toEqual([
@@ -295,7 +296,7 @@ describe("crm.sync job", () => {
 
     await admin
       .from("automation_jobs")
-      .update({ next_run_at: new Date().toISOString() })
+      .update({ next_run_at: new Date(Date.now() - 60_000).toISOString() })
       .eq("id", jobId);
     expect(await runJob(jobId, { crm: stub.crm })).toBe("dead");
     expect((await leadState(leadId)).crm_sync_status).toBe("failed");

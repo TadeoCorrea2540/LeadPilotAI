@@ -7,6 +7,7 @@ export const N8N_JOB_WEBHOOKS = {
   "ai.email_draft": "leadpilot-d-draft",
   "email.send": "leadpilot-d2-send",
   "crm.sync": "leadpilot-c-crm",
+  "calendar.create": "leadpilot-e-schedule",
 } as const satisfies Record<string, string>;
 
 export type N8nJobType = keyof typeof N8N_JOB_WEBHOOKS;

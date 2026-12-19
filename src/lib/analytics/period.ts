@@ -46,7 +46,7 @@ export function dateInZone(instant: Date, timeZone: string): string {
 }
 
 /** Offset of a time zone from UTC at an instant, in ms (positive east of UTC). */
-function offsetMs(instant: Date, timeZone: string): number {
+export function offsetMs(instant: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",

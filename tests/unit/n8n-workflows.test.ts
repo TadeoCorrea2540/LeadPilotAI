@@ -45,6 +45,7 @@ const JOB_TYPE_OF_FILE: Record<string, keyof typeof N8N_JOB_WEBHOOKS> = {
   "d-email-draft.json": "ai.email_draft",
   "d2-email-delivery.json": "email.send",
   "c-crm-sync.json": "crm.sync",
+  "e-appointment-scheduling.json": "calendar.create",
 };
 
 /** Nodes in run order: breadth-first from the trigger, outputs in order. */

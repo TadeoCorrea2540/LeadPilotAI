@@ -17,7 +17,9 @@ test("workflow overview → diagram with per-step status → pick a run from his
   await expect(ingestion.getByText("Runs in the app")).toBeVisible();
   await expect(ingestion.getByText("Simulated")).toBeVisible();
   const scheduling = page.locator('a[data-workflow="appointment_scheduling"]');
-  await expect(scheduling.getByText("Planned · M15")).toBeVisible();
+  await expect(scheduling.getByText("Runs in the app")).toBeVisible();
+  const gmail = page.locator('a[data-workflow="gmail_ingestion"]');
+  await expect(gmail.getByText("Planned · M16")).toBeVisible();
 
   await page.locator('a[data-workflow="email_generation"]').click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("D · Email draft generation");

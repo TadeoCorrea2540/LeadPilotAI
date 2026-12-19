@@ -1,0 +1,244 @@
+{
+  "name": "LeadPilot · E · Appointment scheduling",
+  "nodes": [
+    {
+      "id": "f42ea53f-33c5-4de9-ade6-50ced7f4caa5",
+      "name": "Meeting request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "d36db6e3-be27-459e-a763-8af28a405261",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadpilot-e-schedule",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "LeadPilot hands over a calendar.create job. A person already picked a free slot and confirmed it; the database holds the slot.\nLeadPilot steps: meeting_request, confirm_time",
+      "notesInFlow": true
+    },
+    {
+      "id": "141e7bd1-e429-47f1-a9f6-8079c2c6cd6a",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Checks that LeadPilot sent this request (HMAC-SHA256 with APP_TO_N8N_SECRET).\n// The app signs timestamp + \".\" + JSON.stringify(body); parsing and\n// re-serializing its compact JSON gives the same text back.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_APP_TO_N8N_SECRET || '');\nconst headers = item.headers || {};\nconst body = item.body || {};\nconst ts = String(headers['x-lp-timestamp'] || '');\nconst received = String(headers['x-lp-signature'] || '');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + JSON.stringify(body)).digest('hex');\nconst fresh = /^\\d{1,12}$/.test(ts) && Math.abs(Date.now() / 1000 - Number(ts)) <= 300;\n// Compare hashes so the check takes the same time whatever was received.\nconst same = crypto.timingSafeEqual(\n  crypto.createHash('sha256').update(expected).digest(),\n  crypto.createHash('sha256').update(received).digest(),\n);\nconst valid = secret.length >= 32 && fresh && same;\nreturn [{ json: {\n  valid,\n  job_id: valid ? String(body.job_id || '') : '',\n  job_type: valid ? String(body.job_type || '') : '',\n  correlation_id: valid ? (body.correlation_id || null) : null,\n} }];"
+      },
+      "notes": "HMAC-SHA256 with APP_TO_N8N_SECRET, ±5 minutes.\nLeadPilot steps: none"
+    },
+    {
+      "id": "1af5b293-7b93-4b57-abb1-f0d9ecd37286",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6f648758-df36-4b35-aa17-0445ca58bdf9",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Unsigned or stale requests stop here.\nLeadPilot steps: none"
+    },
+    {
+      "id": "dacd6a5a-73ac-4e72-a9aa-79ff6cd7af5c",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": true, \"job_id\": $json.job_id } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "notes": "Tells the app n8n took the job.\nLeadPilot steps: none"
+    },
+    {
+      "id": "f9c98293-51e3-4080-a756-a38f43d2607e",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": \"unauthorized\" } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "notes": "Bad or missing signature.\nLeadPilot steps: none"
+    },
+    {
+      "id": "3eedc10c-c52b-44c6-ab50-23b9ae3d0ae2",
+      "name": "Sign callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Signs the callback that asks LeadPilot to run the job (N8N_TO_APP_SECRET).\n// A retry of this node sends the same key, so the app answers it only once.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_N8N_TO_APP_SECRET || '');\nconst body = JSON.stringify({ job_id: item.job_id, n8n_execution_id: String($execution.id) });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\nreturn [{ json: { body, timestamp, signature, idempotencyKey: 'n8n:' + $execution.id + ':' + item.job_id } }];"
+      },
+      "notes": "Signs the run request with N8N_TO_APP_SECRET.\nLeadPilot steps: none"
+    },
+    {
+      "id": "9abe7ee0-aa0d-4a92-af3a-60b9193e2e12",
+      "name": "Run in LeadPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/jobs/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lp-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lp-signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "x-lp-idempotency-key",
+              "value": "={{ $json.idempotencyKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot re-checks the slot on the calendar, creates the event (simulated unless Google Calendar is enabled; never retried) and moves the lead to Meeting scheduled.\nLeadPilot steps: check_availability, create_event, update_pipeline",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Meeting request": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign callback": {
+      "main": [
+        [
+          {
+            "node": "Run in LeadPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "leadpilot": {
+      "description": "Runs a booking job after a person confirmed a free slot in LeadPilot. The event is created once; an unclear result waits for a person.",
+      "generatedBy": "scripts/generate-n8n-workflows.mts"
+    }
+  },
+  "tags": []
+}

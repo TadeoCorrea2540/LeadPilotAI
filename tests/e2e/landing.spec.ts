@@ -72,9 +72,10 @@ test.describe("landing page", () => {
     await expect(draft).toHaveAttribute("aria-selected", "true");
     await expect(draft).toBeFocused();
 
-    // Unbuilt steps say so.
-    await explainer.getByRole("tab", { name: /Research/ }).click();
-    await expect(explainer.getByRole("tabpanel")).toContainText("In development");
+    // Every step is built now (M15): none claims to be in development.
+    await explainer.getByRole("tab", { name: /Book/ }).click();
+    await expect(explainer.getByRole("tabpanel")).toContainText("Step 6 of 7");
+    await expect(explainer.getByText("In development")).toHaveCount(0);
 
     const previews = page.locator("section#product");
     await previews.getByRole("tab", { name: "Email approval" }).click();

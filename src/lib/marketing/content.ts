@@ -8,7 +8,6 @@
 export type BuildStatus = { state: "available" } | { state: "in_development"; milestone: string };
 
 export const AVAILABLE: BuildStatus = { state: "available" };
-const inDevelopment = (milestone: string): BuildStatus => ({ state: "in_development", milestone });
 
 export const SECTION_IDS = {
   product: "product",
@@ -140,7 +139,7 @@ export const WORKFLOW_STEPS: readonly {
     key: "book",
     title: "Book & sync",
     body: "Meetings are checked against availability before booking, and the CRM record is created or updated without touching unmapped fields.",
-    status: inDevelopment("M15"),
+    status: AVAILABLE,
   },
   {
     key: "track",
@@ -177,8 +176,8 @@ export const INTEGRATIONS: readonly {
     key: "calendar",
     name: "Google Calendar",
     role: "Scheduling",
-    body: "Availability is checked again right before booking, and the database rejects double bookings even when two people book at once.",
-    status: inDevelopment("M15"),
+    body: "A person picks a free slot and confirms it. The database rejects double bookings even when two people book at once, the calendar is checked again right before the event is created, and an unclear result waits for a person instead of being retried. Simulated until Google Calendar is enabled.",
+    status: AVAILABLE,
   },
   {
     key: "n8n",

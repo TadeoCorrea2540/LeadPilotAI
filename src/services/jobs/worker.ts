@@ -4,6 +4,11 @@ import { AiError } from "@/lib/ai/errors";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { DbClient } from "@/lib/supabase/server";
+import {
+  cancelEventHandler,
+  createEventHandler,
+  moveEventHandler,
+} from "@/services/calendar/handlers";
 import { crmSyncHandler } from "@/services/crm/sync";
 import { generateDraftHandler, sendEmailHandler } from "@/services/email/handlers";
 import { qualifyLeadHandler } from "@/services/qualification/handler";
@@ -52,6 +57,28 @@ const HANDLERS: Record<string, HandlerSpec> = {
   "crm.sync": {
     run: crmSyncHandler,
     label: "HubSpot sync",
+    retryTransient: true,
+    flagLeadOnFailure: false,
+    link: leadLink,
+  },
+  // Creating an event is not idempotent: never retried (unclear → needs_review).
+  "calendar.create": {
+    run: createEventHandler,
+    label: "Meeting booking",
+    retryTransient: false,
+    flagLeadOnFailure: false,
+    link: leadLink,
+  },
+  "calendar.update": {
+    run: moveEventHandler,
+    label: "Meeting reschedule",
+    retryTransient: true,
+    flagLeadOnFailure: false,
+    link: leadLink,
+  },
+  "calendar.cancel": {
+    run: cancelEventHandler,
+    label: "Meeting cancellation",
     retryTransient: true,
     flagLeadOnFailure: false,
     link: leadLink,

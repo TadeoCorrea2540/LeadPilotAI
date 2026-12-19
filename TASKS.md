@@ -202,12 +202,19 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Not verified live:** no HubSpot account is connected, so the live adapter ran only against a fake HubSpot API in tests. Two details the official pages didn't state (409 on a duplicate email, 404 on a missing id) are handled defensively either way. HubSpot's newest reference pages also show date-versioned paths (`/crm/objects/2026-09/…`) next to the v3 paths the guides use; the adapter uses v3.
 - **Accept:** ✔ Repeated sync → one contact (unit, fake HubSpot; integration reuses stored ids). ✔ Unmapped properties untouched (unit: extra properties and an existing phone survive). ✔ Sanitized errors (unit: token and response text never in messages; integration: stored `last_error`).
 
-### M15. Calendar & scheduling
+### M15. Calendar & scheduling ✅ (2026-12-19)
 
-- [ ] Month/week/agenda views; create/reschedule/cancel with confirmation; timezone display
-- [ ] Availability check, recheck before booking, exclusion constraint; Google Calendar adapter + simulated
-- [ ] n8n workflow E JSON (moved from M13, D75)
-- **Accept:** concurrent double-booking rejected (integration); ambiguous create failure → needs_review.
+- [x] `/app/calendar` month / week / agenda views (`?view=&date=`), Monday-first weeks, times shown in the workspace time zone with its name; loading skeleton, empty agenda, error boundary; each meeting links to its lead
+- [x] Lead page Meetings card: Schedule → pick date, duration and a free slot → review screen → Book (the confirmation is the approval); Reschedule (own review step) and Cancel (alert dialog with optional reason); needs-review meetings get "Event was created" / "Wasn't created"
+- [x] Availability: weekday 9–17 slots in the workspace zone minus this workspace's bookings and (Google mode) the calendar's free/busy; re-checked by the worker right before creating; the exclusion constraint is authoritative, behind a per-workspace advisory lock (D81–D85)
+- [x] Appointments are server-managed: `request_appointment`, `reschedule_appointment`, `cancel_appointment`, `resolve_appointment`, worker-only `record_appointment_result`; `book_appointment` dropped; a stale `calendar.create` lock → needs_review (`release_stale_jobs`)
+- [x] Adapter `lib/integrations/calendar` (Google Calendar v3 live + simulated + registry, `CALENDAR_SYNC`): our own event ids (409 duplicate = created), unclear create → `unknown_outcome`, idempotent patch/delete (404/410 = gone); endpoints, ids and error reasons checked against developers.google.com
+- [x] Jobs `calendar.create` (workflow E, recorded: check_availability → create_event → update_pipeline; never retried), `calendar.update`, `calendar.cancel` (retry transient errors; a final failure is shown on the meeting)
+- [x] n8n workflow E JSON (`e-appointment-scheduling.json`); catalog E "Runs in the app"; landing: Google Calendar and "Book & sync" available
+- [x] Demo: seeded meetings in business hours; clones shift them by whole days (D86)
+- **Result:** 504 unit ✔ · 174 integration ✔ · 136 E2E ✔ · build ✔ · browser-checked calendar month/week/agenda, schedule + confirm dialogs and the Meetings card at 390/768/1440 in light and dark.
+- **Not verified live:** no Google account is connected; the live adapter ran only against a fake Calendar API in tests. Token refresh uses the same endpoint as the Gmail adapter.
+- **Accept:** ✔ Concurrent double booking rejected (integration: three overlapping requests at once → exactly one wins, the others get 23P01). ✔ Ambiguous create → meeting and job `needs_review`, not retried, slot still held; a person resolves it (integration + stale-lock case).
 
 ### M16. Gmail ingestion & CSV import
 

@@ -242,11 +242,14 @@ export type Database = {
       };
       appointments: {
         Row: {
+          cancel_reason: string | null;
+          cancelled_at: string | null;
           created_at: string;
           created_by: string | null;
           ends_at: string;
           id: string;
           idempotency_key: string;
+          last_error: string | null;
           lead_id: string;
           meeting_url: string | null;
           notes: string | null;
@@ -258,14 +261,18 @@ export type Database = {
           title: string;
           updated_at: string;
           workspace_id: string;
+          move_lead_to_meeting: undefined | null;
         };
-        ComputedFields: never;
+        ComputedFields: "move_lead_to_meeting";
         Insert: {
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
           created_at?: string;
           created_by?: string | null;
           ends_at: string;
           id?: string;
           idempotency_key: string;
+          last_error?: string | null;
           lead_id: string;
           meeting_url?: string | null;
           notes?: string | null;
@@ -279,11 +286,14 @@ export type Database = {
           workspace_id: string;
         };
         Update: {
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
           created_at?: string;
           created_by?: string | null;
           ends_at?: string;
           id?: string;
           idempotency_key?: string;
+          last_error?: string | null;
           lead_id?: string;
           meeting_url?: string | null;
           notes?: string | null;
@@ -1558,6 +1568,36 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      appointment_for_update: {
+        Args: { p_appointment_id: string };
+        Returns: {
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          ends_at: string;
+          id: string;
+          idempotency_key: string;
+          last_error: string | null;
+          lead_id: string;
+          meeting_url: string | null;
+          notes: string | null;
+          provider: string;
+          provider_event_id: string | null;
+          starts_at: string;
+          status: string;
+          timezone: string;
+          title: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "appointments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       approve_email_draft: {
         Args: { p_content_hash: string; p_draft_id: string; p_version: number };
         Returns: {
@@ -1579,41 +1619,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      book_appointment: {
-        Args: {
-          p_ends_at: string;
-          p_idempotency_key: string;
-          p_lead_id: string;
-          p_provider?: string;
-          p_starts_at: string;
-          p_timezone: string;
-          p_title: string;
-        };
-        Returns: {
-          created_at: string;
-          created_by: string | null;
-          ends_at: string;
-          id: string;
-          idempotency_key: string;
-          lead_id: string;
-          meeting_url: string | null;
-          notes: string | null;
-          provider: string;
-          provider_event_id: string | null;
-          starts_at: string;
-          status: string;
-          timezone: string;
-          title: string;
-          updated_at: string;
-          workspace_id: string;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "appointments";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
-      };
+      cancel_appointment: { Args: { p_appointment_id: string; p_reason: string }; Returns: Json };
       claim_job: {
         Args: { p_job_id: string; p_worker: string };
         Returns: {
@@ -1842,6 +1848,15 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      move_lead_to_meeting: {
+        Args: {
+          p_row: Omit<
+            Database["public"]["Tables"]["appointments"]["Row"],
+            Database["public"]["Tables"]["appointments"]["ComputedFields"]
+          >;
+        };
+        Returns: undefined;
+      };
       override_assessment: {
         Args: { p_assessment_id: string; p_reason: string; p_score: number };
         Returns: {
@@ -1883,6 +1898,43 @@ export type Database = {
         }[];
       };
       qualification_label: { Args: { score: number }; Returns: string };
+      record_appointment_result: {
+        Args: {
+          p_appointment_id: string;
+          p_error?: string;
+          p_meeting_url?: string;
+          p_outcome: string;
+          p_provider?: string;
+          p_provider_event_id?: string;
+        };
+        Returns: {
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          ends_at: string;
+          id: string;
+          idempotency_key: string;
+          last_error: string | null;
+          lead_id: string;
+          meeting_url: string | null;
+          notes: string | null;
+          provider: string;
+          provider_event_id: string | null;
+          starts_at: string;
+          status: string;
+          timezone: string;
+          title: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "appointments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       record_assessment: {
         Args: {
           p_actor_id?: string;
@@ -1982,6 +2034,18 @@ export type Database = {
         };
       };
       release_stale_jobs: { Args: { p_older_than_seconds?: number }; Returns: number };
+      request_appointment: {
+        Args: {
+          p_ends_at: string;
+          p_idempotency_key: string;
+          p_lead_id: string;
+          p_notes: string;
+          p_starts_at: string;
+          p_timezone: string;
+          p_title: string;
+        };
+        Returns: Json;
+      };
       request_crm_sync: {
         Args: {
           p_actor_id?: string;
@@ -1998,6 +2062,46 @@ export type Database = {
       require_member: {
         Args: { min_role: Database["public"]["Enums"]["member_role"]; ws: string };
         Returns: undefined;
+      };
+      reschedule_appointment: {
+        Args: {
+          p_appointment_id: string;
+          p_ends_at: string;
+          p_request_key: string;
+          p_starts_at: string;
+          p_timezone: string;
+        };
+        Returns: Json;
+      };
+      resolve_appointment: {
+        Args: { p_appointment_id: string; p_created: boolean; p_note?: string };
+        Returns: {
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          ends_at: string;
+          id: string;
+          idempotency_key: string;
+          last_error: string | null;
+          lead_id: string;
+          meeting_url: string | null;
+          notes: string | null;
+          provider: string;
+          provider_event_id: string | null;
+          starts_at: string;
+          status: string;
+          timezone: string;
+          title: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "appointments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       resolve_email_delivery: {
         Args: { p_delivered: boolean; p_draft_id: string; p_note?: string };

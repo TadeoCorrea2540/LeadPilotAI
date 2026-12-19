@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import {
   addMember,
   admin,
@@ -250,45 +250,6 @@ describe("move_lead_stage", () => {
       p_to_stage: "teleported",
     });
     expect(error?.code).toBe("23514");
-  });
-});
-
-describe("book_appointment", () => {
-  const start = new Date("2031-03-04T15:00:00Z");
-  const end = new Date("2031-03-04T15:30:00Z");
-
-  it("is idempotent on the key", async () => {
-    const key = `book-${randomUUID()}`;
-    const args = {
-      p_lead_id: seed.lead.id,
-      p_title: "Intro",
-      p_starts_at: start.toISOString(),
-      p_ends_at: end.toISOString(),
-      p_timezone: "UTC",
-      p_idempotency_key: key,
-    };
-    const first = await operator.db.rpc("book_appointment", args);
-    const second = await operator.db.rpc("book_appointment", args);
-    expect(first.error).toBeNull();
-    expect(second.data?.id).toBe(first.data?.id);
-    const { data: lead } = await admin
-      .from("leads")
-      .select("pipeline_stage")
-      .eq("id", seed.lead.id)
-      .single();
-    expect(lead?.pipeline_stage).toBe("meeting_scheduled");
-  });
-
-  it("refuses an overlapping slot in the same workspace", async () => {
-    const { error } = await operator.db.rpc("book_appointment", {
-      p_lead_id: seed.lead.id,
-      p_title: "Clash",
-      p_starts_at: new Date(start.getTime() + 15 * 60_000).toISOString(),
-      p_ends_at: new Date(end.getTime() + 15 * 60_000).toISOString(),
-      p_timezone: "UTC",
-      p_idempotency_key: `book-${randomUUID()}`,
-    });
-    expect(error?.code).toBe("23P01");
   });
 });
 

@@ -91,6 +91,11 @@ export const serverEnvSchema = z.object({
   EMAIL_DELIVERY: choice(["simulated", "gmail"], "simulated"),
   EMAIL_ALLOWED_RECIPIENT_DOMAINS: csv,
 
+  // Calendar events: simulated unless explicitly switched to google (needs the
+  // Google credentials and GOOGLE_CALENDAR_ID). Leads are invited only when their
+  // domain is in EMAIL_ALLOWED_RECIPIENT_DOMAINS.
+  CALENDAR_SYNC: choice(["simulated", "google"], "simulated"),
+
   // Demo mode
   DEMO_ALLOW_LIVE_AI: bool(false),
   DEMO_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),

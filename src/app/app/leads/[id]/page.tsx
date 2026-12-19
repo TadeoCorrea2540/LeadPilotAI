@@ -37,6 +37,10 @@ import { NoteForm } from "@/features/leads/note-form";
 import { OverrideDialog } from "@/features/leads/override-dialog";
 import { QualificationBadge } from "@/features/leads/qualification-badge";
 import { ResearchCard } from "@/features/leads/research-card";
+import { MODE_NOTE, MEETING_STATUS } from "@/features/calendar/labels";
+import { MeetingActions } from "@/features/calendar/meeting-actions";
+import { meetingWhen } from "@/features/calendar/meeting-summary";
+import { ScheduleMeetingButton } from "@/features/calendar/schedule-dialog";
 import { CrmSyncButton } from "@/features/leads/crm-sync-button";
 import { JobPoller, QualifyButton } from "@/features/leads/qualify-button";
 import {
@@ -48,6 +52,8 @@ import {
 import { requireMember, type Ctx } from "@/lib/auth/session";
 import { AppError } from "@/lib/db/errors";
 import { formatTimeAgo } from "@/lib/format/time";
+import { nextWorkday } from "@/lib/calendar/slots";
+import { calendarInfo, listLeadAppointments } from "@/services/calendar/scheduling";
 import { getCrmSyncState, type CrmSyncState } from "@/services/crm/sync";
 import { getLeadDetail, type LeadDetail } from "@/services/leads/detail";
 import { addNoteAction, overrideScoreAction } from "../actions";
@@ -187,7 +193,7 @@ async function LeadView({ params, searchParams }: Props) {
           />
           <CrmCard lead={lead} ctx={ctx} />
           <EmailsCard lead={lead} ctx={ctx} tone={tone} />
-          <MeetingsCard lead={lead} />
+          <MeetingsCard lead={lead} ctx={ctx} />
           <UsageCard lead={lead} />
         </div>
       </div>
@@ -534,31 +540,77 @@ function EmailsCard({ lead, ctx, tone }: { lead: LeadDetail; ctx: Ctx; tone: Ton
   );
 }
 
-function MeetingsCard({ lead }: { lead: LeadDetail }) {
+async function MeetingsCard({ lead, ctx }: { lead: LeadDetail; ctx: Ctx }) {
+  const [meetings, info] = await Promise.all([
+    listLeadAppointments(ctx, lead.id),
+    calendarInfo(ctx),
+  ]);
+  const canBook = ctx.can("meetings.book") && !lead.archivedAt;
   return (
-    <Card>
+    <Card data-testid="meetings-card" id="meetings">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CalendarDays className="size-4" aria-hidden />
           Meetings
         </CardTitle>
+        {canBook ? (
+          <CardAction>
+            <ScheduleMeetingButton
+              leadId={lead.id}
+              leadName={lead.fullName}
+              timeZone={info.timeZone}
+              mode={info.mode}
+              initialDate={nextWorkday(info.timeZone)}
+            />
+          </CardAction>
+        ) : null}
       </CardHeader>
-      <CardContent>
-        {lead.appointments.length ? (
-          <ul className="grid gap-2 text-sm">
-            {lead.appointments.map((a) => (
-              <li key={a.id} className="grid gap-0.5">
-                <span className="font-medium">{a.title}</span>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  {dateTime.format(new Date(a.startsAt))} · {a.status}
-                  {a.provider === "simulated" ? <Badge variant="simulated">Simulated</Badge> : null}
-                </span>
-              </li>
-            ))}
+      <CardContent className="grid gap-3">
+        <JobPoller
+          active={meetings.some((m) => m.status === "proposed")}
+          label="Booking in progress"
+        />
+        {meetings.length ? (
+          <ul className="grid gap-3 text-sm">
+            {meetings.map((m) => {
+              const status = MEETING_STATUS[m.status] ?? {
+                label: m.status,
+                variant: "neutral" as const,
+              };
+              return (
+                <li key={m.id} className="grid gap-1.5" data-meeting-id={m.id}>
+                  <span className="font-medium break-words">{m.title}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {meetingWhen(m.startsAt, m.endsAt, info.timeZone)}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={status.variant}>{status.label}</Badge>
+                    {m.provider === "simulated" ? (
+                      <Badge variant="simulated">Simulated</Badge>
+                    ) : null}
+                  </span>
+                  {m.lastError && m.status !== "confirmed" ? (
+                    <p
+                      className={
+                        m.status === "needs_review" || m.status === "failed"
+                          ? "text-xs text-danger-strong"
+                          : "text-xs text-muted-foreground"
+                      }
+                    >
+                      {m.lastError}
+                    </p>
+                  ) : null}
+                  {canBook ? (
+                    <MeetingActions meeting={m} timeZone={info.timeZone} mode={info.mode} />
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">No meetings booked.</p>
         )}
+        <p className="text-xs text-muted-foreground">{MODE_NOTE[info.mode]}</p>
       </CardContent>
     </Card>
   );
