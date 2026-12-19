@@ -10,6 +10,7 @@ import { requireMember } from "@/lib/auth/session";
 import { userMessage } from "@/lib/db/errors";
 import { fieldErrorsOf, type FormState } from "@/lib/validation/auth";
 import { leadInputSchema, noteSchema, overrideSchema } from "@/lib/validation/lead";
+import { requestCrmSync } from "@/services/crm/sync";
 import { dispatchJob } from "@/services/jobs/dispatch";
 import {
   addLeadNote,
@@ -145,6 +146,25 @@ export async function qualifyLeadAction(
     ok: true,
     message: refreshResearch ? "Research and qualification started." : "Qualification started.",
   };
+}
+
+/** Queues a HubSpot sync for the lead (simulated in demos and without a token). */
+export async function syncLeadToCrmAction(
+  leadId: string,
+  requestId: string,
+): Promise<ActionResult> {
+  if (!idSchema.safeParse(leadId).success || !idSchema.safeParse(requestId).success) {
+    return { ok: false, message: "Unknown lead." };
+  }
+  try {
+    const ctx = await requireMember("leads.write");
+    const { jobId, reused } = await requestCrmSync(ctx, leadId, requestId);
+    if (!reused) after(() => dispatchJob(jobId));
+  } catch (error) {
+    return { ok: false, message: userMessage(error) };
+  }
+  refresh();
+  return { ok: true, message: "CRM sync started." };
 }
 
 export async function overrideScoreAction(

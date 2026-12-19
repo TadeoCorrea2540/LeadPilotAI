@@ -13,12 +13,13 @@ The app validates, writes, calls the AI provider and records every step as a wor
 | ------------------------------- | ---------------------------- | ------------------------------------------------ | ---------------------------------------- |
 | `a-lead-ingestion.json`         | A · Lead ingestion           | `leadpilot-a-lead` (a form or tool, Header Auth) | `POST /api/webhooks/leads/{workspaceId}` |
 | `b-research-qualification.json` | B · Research & qualification | `leadpilot-b-qualify` (signed by the app)        | `POST /api/internal/n8n/jobs/run`        |
+| `c-crm-sync.json`               | C · HubSpot sync             | `leadpilot-c-crm` (signed by the app)            | `POST /api/internal/n8n/jobs/run`        |
 | `d-email-draft.json`            | D · Email draft generation   | `leadpilot-d-draft` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
 | `d2-email-delivery.json`        | D2 · Email delivery          | `leadpilot-d2-send` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
 
-C (HubSpot sync), E (scheduling), F (Gmail ingestion) and G (error recovery) are added with the
-milestones that build their app side (M14, M15, M16, M18); a workflow that calls a step the app
-doesn't have would only fail. Each node's notes end with `LeadPilot steps: …`, the catalog steps
+E (scheduling), F (Gmail ingestion) and G (error recovery) are added with the milestones that
+build their app side (M15, M16, M18); a workflow that calls a step the app doesn't have would only
+fail. C calls the app like B: the HubSpot token stays in the app, never in n8n. Each node's notes end with `LeadPilot steps: …`, the catalog steps
 it covers; `tests/unit/n8n-workflows.test.ts` checks them against `src/lib/workflows/catalog.ts`,
 checks that the files hold no secrets, and runs the Code nodes' JavaScript against the app's own
 signing code.

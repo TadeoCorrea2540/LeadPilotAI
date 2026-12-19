@@ -37,6 +37,7 @@ import { NoteForm } from "@/features/leads/note-form";
 import { OverrideDialog } from "@/features/leads/override-dialog";
 import { QualificationBadge } from "@/features/leads/qualification-badge";
 import { ResearchCard } from "@/features/leads/research-card";
+import { CrmSyncButton } from "@/features/leads/crm-sync-button";
 import { JobPoller, QualifyButton } from "@/features/leads/qualify-button";
 import {
   BulletList,
@@ -47,6 +48,7 @@ import {
 import { requireMember, type Ctx } from "@/lib/auth/session";
 import { AppError } from "@/lib/db/errors";
 import { formatTimeAgo } from "@/lib/format/time";
+import { getCrmSyncState, type CrmSyncState } from "@/services/crm/sync";
 import { getLeadDetail, type LeadDetail } from "@/services/leads/detail";
 import { addNoteAction, overrideScoreAction } from "../actions";
 import { DraftRequest } from "@/features/email/draft-request";
@@ -183,7 +185,7 @@ async function LeadView({ params, searchParams }: Props) {
               canRefresh: canWrite && ctx.can("ai.run") && !lead.archivedAt,
             }}
           />
-          <CrmCard lead={lead} />
+          <CrmCard lead={lead} ctx={ctx} />
           <EmailsCard lead={lead} ctx={ctx} tone={tone} />
           <MeetingsCard lead={lead} />
           <UsageCard lead={lead} />
@@ -426,18 +428,37 @@ function CompanyCard({ lead }: { lead: LeadDetail }) {
   );
 }
 
-function CrmCard({ lead }: { lead: LeadDetail }) {
+const CRM_MODE_NOTE: Record<CrmSyncState["mode"], string> = {
+  hubspot: "Syncs to HubSpot.",
+  demo: "Simulated in the demo: nothing is sent to HubSpot.",
+  not_configured: "Simulated: no HubSpot token is configured, so nothing is sent to HubSpot.",
+};
+
+async function CrmCard({ lead, ctx }: { lead: LeadDetail; ctx: Ctx }) {
+  const state = await getCrmSyncState(ctx, lead.id);
   const crm = CRM_LABELS[lead.crmSyncStatus] ?? {
     label: lead.crmSyncStatus,
     variant: "neutral" as const,
   };
+  const simulatedId = lead.hubspotContactId?.startsWith("sim-") ?? false;
+  const canSync = ctx.can("leads.write") && !lead.archivedAt;
   return (
-    <Card>
+    <Card data-testid="crm-card">
       <CardHeader>
         <CardTitle>CRM</CardTitle>
+        {canSync ? (
+          <CardAction>
+            <CrmSyncButton
+              leadId={lead.id}
+              running={state.running}
+              synced={lead.crmSyncStatus === "synced" || lead.crmSyncStatus === "simulated"}
+            />
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent className="grid gap-2 text-sm">
-        <div className="flex items-center gap-2">
+        <JobPoller active={state.running} label="CRM sync in progress" />
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={crm.variant}>{crm.label}</Badge>
           {lead.crmSyncedAt ? (
             <span className="text-xs text-muted-foreground">
@@ -447,10 +468,20 @@ function CrmCard({ lead }: { lead: LeadDetail }) {
         </div>
         {lead.hubspotContactId ? (
           <p className="text-xs text-muted-foreground">
-            HubSpot contact <span className="font-mono">{lead.hubspotContactId}</span>
+            {simulatedId ? "Simulated contact" : "HubSpot contact"}{" "}
+            <span className="font-mono break-all">{lead.hubspotContactId}</span>
           </p>
         ) : null}
-        <p className="text-xs text-muted-foreground">HubSpot sync arrives in milestone M14.</p>
+        {state.lastError ? (
+          <p className="text-xs text-danger-strong" role="status">
+            {state.running ? "Retrying: " : ""}
+            {state.lastError}
+          </p>
+        ) : null}
+        <p className="text-xs text-muted-foreground">
+          {CRM_MODE_NOTE[state.mode]} Sends email, name, job title, phone and company only; other
+          HubSpot properties are left as they are. Hot and Warm leads sync after qualification.
+        </p>
       </CardContent>
     </Card>
   );

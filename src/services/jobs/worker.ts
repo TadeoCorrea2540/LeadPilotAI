@@ -4,6 +4,7 @@ import { AiError } from "@/lib/ai/errors";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { DbClient } from "@/lib/supabase/server";
+import { crmSyncHandler } from "@/services/crm/sync";
 import { generateDraftHandler, sendEmailHandler } from "@/services/email/handlers";
 import { qualifyLeadHandler } from "@/services/qualification/handler";
 import { PermanentJobError, type Job, type JobDeps, type JobHandler } from "./types";
@@ -46,6 +47,14 @@ const HANDLERS: Record<string, HandlerSpec> = {
     retryTransient: false,
     flagLeadOnFailure: false,
     link: draftLink,
+  },
+  // Safe to retry: the contact is found by email, so a repeat updates it.
+  "crm.sync": {
+    run: crmSyncHandler,
+    label: "HubSpot sync",
+    retryTransient: true,
+    flagLeadOnFailure: false,
+    link: leadLink,
   },
 };
 
@@ -114,6 +123,7 @@ async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["stat
       });
     }
     logger.info("job.finished", { jobId: job.id, type: job.type, status: outcome.status });
+    await startFollowUps(outcome.followUpJobIds);
     return outcome.status;
   } catch (error) {
     const permanent = error instanceof PermanentJobError;
@@ -141,6 +151,26 @@ async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["stat
       link: spec.link(job),
     });
     return status;
+  }
+}
+
+/**
+ * Starts jobs a handler queued (n8n hand-off or inline, like any new job).
+ * Imported lazily: dispatch imports this module. Never throws; anything not
+ * started stays queued for the cron sweep.
+ */
+async function startFollowUps(jobIds: string[] | undefined) {
+  if (!jobIds?.length) return;
+  const { dispatchJob } = await import("./dispatch");
+  for (const id of jobIds) {
+    try {
+      await dispatchJob(id);
+    } catch (error) {
+      logger.error("job.follow_up_failed", {
+        jobId: id,
+        message: error instanceof Error ? error.message : "unknown",
+      });
+    }
   }
 }
 

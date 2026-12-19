@@ -140,7 +140,7 @@ export const WORKFLOW_STEPS: readonly {
     key: "book",
     title: "Book & sync",
     body: "Meetings are checked against availability before booking, and the CRM record is created or updated without touching unmapped fields.",
-    status: inDevelopment("M14–M15"),
+    status: inDevelopment("M15"),
   },
   {
     key: "track",
@@ -170,8 +170,8 @@ export const INTEGRATIONS: readonly {
     key: "hubspot",
     name: "HubSpot",
     role: "CRM sync",
-    body: "Contacts are found by email, then created or updated with mapped properties and linked to their company. Properties you haven't mapped are left alone.",
-    status: inDevelopment("M14"),
+    body: "Contacts are found by email, then created or updated with a fixed set of fields and linked to their company by domain. Every other HubSpot property is left alone. Simulated until a HubSpot token is configured.",
+    status: AVAILABLE,
   },
   {
     key: "calendar",

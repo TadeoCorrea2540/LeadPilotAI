@@ -1,5 +1,6 @@
 import type { AiProvider } from "@/lib/ai/types";
 import type { EmailSender } from "@/lib/integrations/email/types";
+import type { CrmAdapter } from "@/lib/integrations/hubspot/types";
 import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database.types";
 
@@ -11,6 +12,8 @@ export type JobOutcome = {
   summary?: string;
   /** Tell the person who started the job (e.g. "draft ready", "delivery unknown"). */
   notify?: { title: string; body: string; link?: string };
+  /** Jobs this one queued that should start right away (e.g. a CRM sync after qualification). */
+  followUpJobIds?: string[];
 };
 
 export type JobDeps = {
@@ -18,6 +21,8 @@ export type JobDeps = {
   aiProvider?: AiProvider;
   /** Overrides the email sender chosen for the workspace (tests). */
   emailSender?: EmailSender;
+  /** Overrides the CRM adapter chosen for the workspace (tests). */
+  crm?: CrmAdapter;
   /** Set when n8n sequenced this run (its callback); recorded on the execution. */
   orchestration?: { driver: "n8n"; n8nExecutionId: string | null };
 };

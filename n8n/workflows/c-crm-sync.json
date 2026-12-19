@@ -1,0 +1,244 @@
+{
+  "name": "LeadPilot · C · HubSpot sync",
+  "nodes": [
+    {
+      "id": "590d1958-408d-4a1c-a480-2499a80758d4",
+      "name": "Qualified lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2c8b7086-104b-4ff0-af81-5f671717b962",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadpilot-c-crm",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "LeadPilot hands over a crm.sync job (queued after a Hot or Warm qualification, or by a person).\nLeadPilot steps: qualified_lead",
+      "notesInFlow": true
+    },
+    {
+      "id": "bc8cef04-e8de-4c44-a9fb-ab2989a25b6e",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Checks that LeadPilot sent this request (HMAC-SHA256 with APP_TO_N8N_SECRET).\n// The app signs timestamp + \".\" + JSON.stringify(body); parsing and\n// re-serializing its compact JSON gives the same text back.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_APP_TO_N8N_SECRET || '');\nconst headers = item.headers || {};\nconst body = item.body || {};\nconst ts = String(headers['x-lp-timestamp'] || '');\nconst received = String(headers['x-lp-signature'] || '');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + JSON.stringify(body)).digest('hex');\nconst fresh = /^\\d{1,12}$/.test(ts) && Math.abs(Date.now() / 1000 - Number(ts)) <= 300;\n// Compare hashes so the check takes the same time whatever was received.\nconst same = crypto.timingSafeEqual(\n  crypto.createHash('sha256').update(expected).digest(),\n  crypto.createHash('sha256').update(received).digest(),\n);\nconst valid = secret.length >= 32 && fresh && same;\nreturn [{ json: {\n  valid,\n  job_id: valid ? String(body.job_id || '') : '',\n  job_type: valid ? String(body.job_type || '') : '',\n  correlation_id: valid ? (body.correlation_id || null) : null,\n} }];"
+      },
+      "notes": "HMAC-SHA256 with APP_TO_N8N_SECRET, ±5 minutes.\nLeadPilot steps: none"
+    },
+    {
+      "id": "5c100477-cca9-4cc0-a42f-4627154646f0",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ec9fd372-3356-45be-ad01-aad9bb022ef7",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Unsigned or stale requests stop here.\nLeadPilot steps: none"
+    },
+    {
+      "id": "b8ce7791-69ab-4e25-a258-2d1d2376ba81",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": true, \"job_id\": $json.job_id } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "notes": "Tells the app n8n took the job.\nLeadPilot steps: none"
+    },
+    {
+      "id": "05580aa6-568f-49c7-aab6-1c7b667e25d2",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": \"unauthorized\" } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "notes": "Bad or missing signature.\nLeadPilot steps: none"
+    },
+    {
+      "id": "4cc71083-74c0-4c06-a6eb-1f9c94adbf59",
+      "name": "Sign callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Signs the callback that asks LeadPilot to run the job (N8N_TO_APP_SECRET).\n// A retry of this node sends the same key, so the app answers it only once.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_N8N_TO_APP_SECRET || '');\nconst body = JSON.stringify({ job_id: item.job_id, n8n_execution_id: String($execution.id) });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\nreturn [{ json: { body, timestamp, signature, idempotencyKey: 'n8n:' + $execution.id + ':' + item.job_id } }];"
+      },
+      "notes": "Signs the run request with N8N_TO_APP_SECRET.\nLeadPilot steps: none"
+    },
+    {
+      "id": "ee2c202a-ac47-40ce-a5c9-703fddfbb3c3",
+      "name": "Run in LeadPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/jobs/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lp-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lp-signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "x-lp-idempotency-key",
+              "value": "={{ $json.idempotencyKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot maps the approved lead fields and upserts the HubSpot contact by email (simulated unless HUBSPOT_ACCESS_TOKEN is set). The HubSpot token never leaves the app.\nLeadPilot steps: map_fields, upsert_contact",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Qualified lead": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign callback": {
+      "main": [
+        [
+          {
+            "node": "Run in LeadPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "leadpilot": {
+      "description": "Runs a queued CRM sync job: LeadPilot upserts the lead's HubSpot contact with mapped fields only.",
+      "generatedBy": "scripts/generate-n8n-workflows.mts"
+    }
+  },
+  "tags": []
+}

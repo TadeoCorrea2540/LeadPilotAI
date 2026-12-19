@@ -44,6 +44,7 @@ const JOB_TYPE_OF_FILE: Record<string, keyof typeof N8N_JOB_WEBHOOKS> = {
   "b-research-qualification.json": "lead.qualify",
   "d-email-draft.json": "ai.email_draft",
   "d2-email-delivery.json": "email.send",
+  "c-crm-sync.json": "crm.sync",
 };
 
 /** Nodes in run order: breadth-first from the trigger, outputs in order. */

@@ -184,7 +184,7 @@ describe("n8n orchestrator", () => {
       secret: KEY,
       fetchImpl,
     });
-    await expect(unknown.handOff({ ...job, jobType: "crm.sync" })).resolves.toMatchObject({
+    await expect(unknown.handOff({ ...job, jobType: "calendar.book" })).resolves.toMatchObject({
       accepted: false,
     });
     expect(fetchImpl).not.toHaveBeenCalled();

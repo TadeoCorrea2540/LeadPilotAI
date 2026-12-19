@@ -192,11 +192,15 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Live check (local Docker, n8n 2.50.11):** all four files import with `n8n import:workflow`; B rejects unsigned/wrongly signed hand-offs (401) and accepts signed ones (202); a form posted to A with its Header Auth token created a lead in the app (201), the same form again got the stored answer, an invalid email got 422; the new lead's qualification was handed to n8n B, which called back and ran it once (run recorded with driver `n8n`); with n8n stopped the app ran the job itself. Found and fixed: A's fallback idempotency key for forms without an id was too short. D and D2 were not run live (same nodes as B, covered by the parity and signing tests).
 - **Accept:** ✔ JSON imports into n8n 2.x (CLI, live). ✔ Each JSON's steps match the catalog (unit, with the Code nodes run against the app's signing code). ✔ Duplicate webhook delivery creates one lead (integration incl. concurrent deliveries, E2E). ✔ Bad signature → 401 (integration, E2E, live).
 
-### M14. HubSpot sync
+### M14. HubSpot sync ✅ (2026-12-18)
 
-- [ ] Adapter (live: search by email → create/update mapped props; company association) + simulated
-- [ ] n8n workflow C JSON (moved from M13, D75)
-- **Accept:** repeated sync → one contact (mock test); unmapped properties untouched; sanitized errors.
+- [x] Adapter `lib/integrations/hubspot` (live + simulated + registry): read contact by email → update, or create (409 → re-read and update); only mapped, non-empty properties; company found by domain or created, then associated (default contact→company type 279). Endpoints, property names and scopes checked against developers.hubspot.com (D77–D79)
+- [x] `crm.sync` job (workflow C): `map_fields` → `upsert_contact`, recorded as runs; sync state server-managed (`request_crm_sync`, `record_crm_sync`, column grants incl. new `companies.hubspot_company_id`); transient errors retried (idempotent by email), auth/validation errors fail at once; lead marked `failed` when it gives up
+- [x] Hot/Warm qualifications queue a sync that starts right away (follow-up jobs, D80); lead page CRM card with Sync button, simulated/live note, last error
+- [x] n8n workflow C JSON (`c-crm-sync.json`, moved from M13); catalog C now "Runs in the app"
+- **Result:** 484 unit ✔ · 161 integration ✔ · 132 E2E ✔ · build ✔ · browser-checked the lead CRM card (1440 dark, 390 light) and workflow C (390 light). Landing: HubSpot marked available.
+- **Not verified live:** no HubSpot account is connected, so the live adapter ran only against a fake HubSpot API in tests. Two details the official pages didn't state (409 on a duplicate email, 404 on a missing id) are handled defensively either way. HubSpot's newest reference pages also show date-versioned paths (`/crm/objects/2026-09/…`) next to the v3 paths the guides use; the adapter uses v3.
+- **Accept:** ✔ Repeated sync → one contact (unit, fake HubSpot; integration reuses stored ids). ✔ Unmapped properties untouched (unit: extra properties and an existing phone survive). ✔ Sanitized errors (unit: token and response text never in messages; integration: stored `last_error`).
 
 ### M15. Calendar & scheduling
 

@@ -453,6 +453,7 @@ export type Database = {
           description: string | null;
           domain: string | null;
           enriched_at: string | null;
+          hubspot_company_id: string | null;
           id: string;
           industry: string | null;
           location: string | null;
@@ -469,6 +470,7 @@ export type Database = {
           description?: string | null;
           domain?: string | null;
           enriched_at?: string | null;
+          hubspot_company_id?: string | null;
           id?: string;
           industry?: string | null;
           location?: string | null;
@@ -484,6 +486,7 @@ export type Database = {
           description?: string | null;
           domain?: string | null;
           enriched_at?: string | null;
+          hubspot_company_id?: string | null;
           id?: string;
           industry?: string | null;
           location?: string | null;
@@ -1946,6 +1949,17 @@ export type Database = {
         };
         Returns: string;
       };
+      record_crm_sync: {
+        Args: {
+          p_contact_id?: string;
+          p_correlation_id?: string;
+          p_detail?: Json;
+          p_hubspot_company_id?: string;
+          p_lead_id: string;
+          p_status: string;
+        };
+        Returns: undefined;
+      };
       reject_email_draft: {
         Args: { p_draft_id: string; p_reason?: string; p_version: number };
         Returns: {
@@ -1968,6 +1982,15 @@ export type Database = {
         };
       };
       release_stale_jobs: { Args: { p_older_than_seconds?: number }; Returns: number };
+      request_crm_sync: {
+        Args: {
+          p_actor_id?: string;
+          p_idempotency_key: string;
+          p_lead_id: string;
+          p_trigger?: string;
+        };
+        Returns: Json;
+      };
       request_email_send: {
         Args: { p_content_hash: string; p_draft_id: string; p_version: number };
         Returns: string;

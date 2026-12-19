@@ -379,6 +379,25 @@ jobWorkflow({
   },
 });
 
+// ── C. HubSpot sync ──────────────────────────────────────────────────────────
+jobWorkflow({
+  file: "c-crm-sync.json",
+  wf: "c",
+  name: "LeadPilot · C · HubSpot sync",
+  description:
+    "Runs a queued CRM sync job: LeadPilot upserts the lead's HubSpot contact with mapped fields only.",
+  path: "leadpilot-c-crm",
+  trigger: {
+    name: "Qualified lead",
+    note: "LeadPilot hands over a crm.sync job (queued after a Hot or Warm qualification, or by a person).",
+    step: "qualified_lead",
+  },
+  run: {
+    note: "LeadPilot maps the approved lead fields and upserts the HubSpot contact by email (simulated unless HUBSPOT_ACCESS_TOKEN is set). The HubSpot token never leaves the app.",
+    steps: ["map_fields", "upsert_contact"],
+  },
+});
+
 // ── D. Email draft generation ────────────────────────────────────────────────
 jobWorkflow({
   file: "d-email-draft.json",

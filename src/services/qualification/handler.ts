@@ -20,6 +20,7 @@ import type { Json } from "@/types/database.types";
 import { generateWithUsage } from "@/services/ai/usage";
 import { ExecutionRecorder } from "@/services/jobs/execution";
 import { orchestrationOf, PermanentJobError, type JobHandler } from "@/services/jobs/types";
+import { queueSyncAfterQualification } from "@/services/crm/sync";
 import { researchCompany } from "@/services/research/research";
 
 const payloadSchema = z.object({
@@ -213,7 +214,23 @@ export const qualifyLeadHandler: JobHandler = async (db, job, deps) => {
 
     // "Needs review" is a property of the lead and its execution; the job itself succeeded.
     await exec.finish(assessment.needsReview ? "needs_review" : "succeeded");
-    return { status: "succeeded", summary: `Score ${assessment.total} (${assessment.label})` };
+
+    // Workflow C: Hot and Warm leads go to the CRM (simulated unless HubSpot is
+    // configured). Leads that need review wait for a person.
+    const followUpJobIds: string[] = [];
+    if (!assessment.needsReview && (assessment.label === "hot" || assessment.label === "warm")) {
+      const syncJobId = await queueSyncAfterQualification(db, {
+        leadId,
+        qualificationJobId: job.id,
+        actorId: job.created_by,
+      });
+      if (syncJobId) followUpJobIds.push(syncJobId);
+    }
+    return {
+      status: "succeeded",
+      summary: `Score ${assessment.total} (${assessment.label})`,
+      followUpJobIds,
+    };
   } catch (error) {
     const message =
       error instanceof AiError || error instanceof PermanentJobError

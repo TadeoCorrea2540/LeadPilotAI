@@ -199,13 +199,13 @@ export const WORKFLOWS: readonly WorkflowDefinition[] = [
     code: "C",
     name: "HubSpot sync",
     summary: "Creates or updates the HubSpot contact for a qualified lead, without duplicates.",
-    trigger: "A lead is qualified",
+    trigger: "A Hot or Warm qualification, or the Sync button",
     sideEffects: "HubSpot contact upsert (mapped properties only)",
     implementation: {
-      kind: "planned",
-      milestone: "M14",
-      note: "The HubSpot connection arrives in M14.",
+      kind: "app",
+      note: "Runs in the app worker, or sequenced by n8n. Simulated unless a HubSpot token is configured.",
     },
+    n8nFile: "c-crm-sync.json",
     nodes: [
       {
         id: "qualified_lead",
