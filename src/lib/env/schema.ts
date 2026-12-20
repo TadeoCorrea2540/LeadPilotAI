@@ -103,6 +103,9 @@ export const serverEnvSchema = z.object({
   DEMO_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
   // New demo sessions allowed per client IP per hour (anonymous sign-in + clone).
   DEMO_STARTS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).max(10_000).default(10),
+  // Sign-in, sign-up and password-reset requests allowed per client IP per hour
+  // (each form counts separately; sign-up and reset allow a third of this).
+  AUTH_ATTEMPTS_PER_IP_PER_HOUR: z.coerce.number().int().min(3).max(10_000).default(30),
 
   // Exposes /dev/* pages (design system showcase) in production builds, for visual QA.
   ENABLE_DEV_PAGES: bool(false),

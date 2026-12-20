@@ -1,0 +1,244 @@
+{
+  "name": "LeadPilot · G · Error handling & recovery",
+  "nodes": [
+    {
+      "id": "075ac05d-ef14-46a6-ae7e-b278818ea55c",
+      "name": "Recovery pass",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "6d3f6df7-ad55-46b8-aceb-677dc964fa55",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadpilot-g-recovery",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "notes": "LeadPilot's job sweeper hands over a recovery.sweep job when a workspace has failures nobody has looked at (at most every 10 minutes).\nLeadPilot steps: schedule",
+      "notesInFlow": true
+    },
+    {
+      "id": "9b084b0e-c60f-4d53-a6f8-c2967dd34a9e",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Checks that LeadPilot sent this request (HMAC-SHA256 with APP_TO_N8N_SECRET).\n// The app signs timestamp + \".\" + JSON.stringify(body); parsing and\n// re-serializing its compact JSON gives the same text back.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_APP_TO_N8N_SECRET || '');\nconst headers = item.headers || {};\nconst body = item.body || {};\nconst ts = String(headers['x-lp-timestamp'] || '');\nconst received = String(headers['x-lp-signature'] || '');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + JSON.stringify(body)).digest('hex');\nconst fresh = /^\\d{1,12}$/.test(ts) && Math.abs(Date.now() / 1000 - Number(ts)) <= 300;\n// Compare hashes so the check takes the same time whatever was received.\nconst same = crypto.timingSafeEqual(\n  crypto.createHash('sha256').update(expected).digest(),\n  crypto.createHash('sha256').update(received).digest(),\n);\nconst valid = secret.length >= 32 && fresh && same;\nreturn [{ json: {\n  valid,\n  job_id: valid ? String(body.job_id || '') : '',\n  job_type: valid ? String(body.job_type || '') : '',\n  correlation_id: valid ? (body.correlation_id || null) : null,\n} }];"
+      },
+      "notes": "HMAC-SHA256 with APP_TO_N8N_SECRET, ±5 minutes.\nLeadPilot steps: none"
+    },
+    {
+      "id": "e46a4ff9-6abc-40a0-ac28-e4aecb857bd3",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "768c402d-c150-40ec-a3e3-3328aa47ff54",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Unsigned or stale requests stop here.\nLeadPilot steps: none"
+    },
+    {
+      "id": "0b7a3b6f-6384-4301-a046-7d12731bd03e",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": true, \"job_id\": $json.job_id } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "notes": "Tells the app n8n took the job.\nLeadPilot steps: none"
+    },
+    {
+      "id": "49cec924-3a9d-4938-a34c-fb3401bde9a3",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": \"unauthorized\" } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "notes": "Bad or missing signature.\nLeadPilot steps: none"
+    },
+    {
+      "id": "dce7f64b-baef-4d80-a369-6814ea3c9e6c",
+      "name": "Sign callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Signs the callback that asks LeadPilot to run the job (N8N_TO_APP_SECRET).\n// A retry of this node sends the same key, so the app answers it only once.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_N8N_TO_APP_SECRET || '');\nconst body = JSON.stringify({ job_id: item.job_id, n8n_execution_id: String($execution.id) });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\nreturn [{ json: { body, timestamp, signature, idempotencyKey: 'n8n:' + $execution.id + ':' + item.job_id } }];"
+      },
+      "notes": "Signs the run request with N8N_TO_APP_SECRET.\nLeadPilot steps: none"
+    },
+    {
+      "id": "ea98474e-9c7a-4ef0-a86f-bce86677e99d",
+      "name": "Run in LeadPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/jobs/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lp-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lp-signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "x-lp-idempotency-key",
+              "value": "={{ $json.idempotencyKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot finds the new failures, queues the safe ones once more (15 minutes later), leaves the rest in the recovery queue and notifies the workspace's admins. It never repeats an email send or a calendar booking.\nLeadPilot steps: detect_failed_jobs, retry_safe_jobs, mark_needs_review, notify_admin",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Recovery pass": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign callback": {
+      "main": [
+        [
+          {
+            "node": "Run in LeadPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "leadpilot": {
+      "description": "Runs a recovery pass for one workspace: failed jobs are looked at once; idempotent ones are queued again, sends and bookings always go to a person.",
+      "generatedBy": "scripts/generate-n8n-workflows.mts"
+    }
+  },
+  "tags": []
+}

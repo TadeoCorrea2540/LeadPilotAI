@@ -248,12 +248,17 @@ breakdown → draft → approve → simulated send → execution history), then 
 
 ## Phase 5 — Reliability
 
-### M18. Retries, failure states, rate limits
+### M18. Retries, failure states, rate limits ✅ (2026-12-19)
 
-- [ ] Backoff/jitter, max attempts, dead state, manual safe retry UI; Workflow G (app + n8n JSON, moved from M13)
-- [ ] Prune old `webhook_receipts` (kept indefinitely today)
-- [ ] Rate limits on public form, webhooks, demo creation, AI runs
-- **Accept:** transient vs permanent classification tests; non-idempotent actions never auto-retry.
+- [x] Retry policy `lib/jobs/retry-policy.ts`: transient vs permanent classification (AI, HubSpot, Calendar, Gmail, Google token, sends, Postgres SQLSTATE, timeouts), backoff with jitter, max attempts → `dead`; only idempotent job types ever retry (same list in SQL) (D97)
+- [x] Workflow G: `recovery.sweep` job per workspace with new failures (cron, handed to n8n when it's the driver) → `recover_failed_jobs` (one extra attempt for dead idempotent jobs, the rest for a person) → admins notified; recorded as an `error_recovery` run; `g-error-recovery.json` (D98)
+- [x] Recovery queue on the G page: Retry (safe types only, `retry_job`), Resolve links for sends and bookings, Dismiss (`dismiss_job`); both audited and shown in the activity log
+- [x] Members can enqueue only `lead.qualify`, `ai.email_draft`, `gmail.ingest` directly (D99)
+- [x] Rate limits: auth forms per IP (`AUTH_ATTEMPTS_PER_IP_PER_HOUR`), lead webhook per IP before the signature, AI runs for every workspace (300/hour; demos 30); limits listed in ARCHITECTURE §9 (D100)
+- [x] Pruning: webhook receipts after 30 days, rate-limit windows after 2 days (`prune_operational_data`, cleanup cron)
+- **Result:** 596 unit ✔ · 208 integration ✔ · 156 E2E ✔ · build ✔ · browser-checked the G page with a full recovery queue at 390/768/1440 in light and dark (no horizontal overflow).
+- **Not verified live:** the cron → n8n hand-off for G ran only against the app worker locally (no `CRON_SECRET`/n8n running); the sweep itself is covered by integration tests.
+- **Accept:** ✔ Transient vs permanent classification (32 unit cases). ✔ Non-idempotent actions never auto-retry: `email.send`, `calendar.create` and `integration.test` are refused by the worker policy (unit), by `retry_job` and by the recovery pass (integration), and the queue offers no Retry for them (E2E).
 
 ### M19. Test suite completion
 

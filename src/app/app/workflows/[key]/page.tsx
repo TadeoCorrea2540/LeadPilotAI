@@ -10,6 +10,7 @@ import {
   CircleDashed,
   CircleX,
   History,
+  LifeBuoy,
   Loader2,
   MinusCircle,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { RelativeTime } from "@/components/relative-time";
 import { StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -35,13 +37,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryLegend } from "@/features/workflows/category-legend";
 import { percent } from "@/features/workflows/format";
-import { TRIGGER_LABEL, runStatus } from "@/features/workflows/status";
+import { JOB_STATE, JOB_TYPE_LABEL, TRIGGER_LABEL, runStatus } from "@/features/workflows/status";
+import { RecoveryActions } from "@/features/workflows/recovery-actions";
 import { WorkflowDiagram } from "@/features/workflows/workflow-diagram";
 import { requireMember } from "@/lib/auth/session";
 import { recordId } from "@/lib/validation/ids";
 import { WORKFLOWS, isWorkflowKey, stepLabel, workflowOf } from "@/lib/workflows/catalog";
 import { formatDuration, nodeStates } from "@/lib/workflows/stats";
 import { cn } from "@/lib/utils";
+import { listRecoveryQueue, type RecoveryItem } from "@/services/recovery/queue";
 import {
   STATS_WINDOW_DAYS,
   getWorkflowDetail,
@@ -195,11 +199,110 @@ async function WorkflowView({ params, searchParams }: Props) {
         </CardContent>
       </Card>
 
+      {workflow.key === "error_recovery" ? (
+        <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+          <RecoveryQueue />
+        </Suspense>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <RunHistory detail={detail} />
         {selected ? <RunDetail run={selected} workflowKey={workflow.key} /> : null}
       </div>
     </div>
+  );
+}
+
+async function RecoveryQueue() {
+  const ctx = await requireMember("data.view");
+  const items = await listRecoveryQueue(ctx);
+  const canAct = ctx.can("leads.write");
+  return (
+    <Card data-testid="recovery-queue">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <LifeBuoy className="size-4" aria-hidden />
+          <h2>Recovery queue</h2>
+        </CardTitle>
+        <CardDescription>
+          Jobs that failed or wait for a person. Retry is offered only for steps that are safe to
+          repeat; an email send or a booking whose outcome is unclear is checked where it happened.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {items.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CircleCheck className="size-4 text-success" aria-hidden />
+            Nothing needs attention.
+          </p>
+        ) : (
+          <ul className="grid divide-y divide-border" aria-label="Jobs needing attention">
+            {items.map((item) => (
+              <RecoveryRow key={item.id} item={item} canAct={canAct} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RecoveryRow({ item, canAct }: { item: RecoveryItem; canAct: boolean }) {
+  const label = JOB_TYPE_LABEL[item.type] ?? item.type;
+  const state = JOB_STATE[item.status] ?? JOB_STATE.failed!;
+  return (
+    <li
+      className="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
+      data-job-type={item.type}
+      data-job-status={item.status}
+    >
+      <div className="grid min-w-0 gap-1">
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">{label}</span>
+          <Badge variant={state.variant} title={state.hint}>
+            {state.label}
+          </Badge>
+          {item.leadId ? (
+            <Link
+              href={`/app/leads/${item.leadId}`}
+              className="text-muted-foreground underline-offset-4 hover:underline"
+            >
+              {item.leadName ?? "Lead"}
+            </Link>
+          ) : null}
+        </p>
+        {item.error ? <p className="text-xs break-words text-danger-strong">{item.error}</p> : null}
+        <p className="text-xs text-muted-foreground">
+          {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}
+          {item.autoRetried ? " · retried once automatically" : null}
+          {item.manualRetries ? ` · retried by hand ${item.manualRetries}×` : null}
+          {item.finishedAt ? (
+            <>
+              {" · "}
+              <RelativeTime iso={item.finishedAt} />
+            </>
+          ) : null}
+          {item.runHref ? (
+            <>
+              {" · "}
+              <Link href={item.runHref} className="underline-offset-4 hover:underline">
+                View run
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        {item.resolveHref ? (
+          <Button asChild size="sm" variant="outline">
+            <Link href={item.resolveHref}>Resolve</Link>
+          </Button>
+        ) : null}
+        {canAct ? (
+          <RecoveryActions jobId={item.id} label={label} canRetry={item.canRetry} canDismiss />
+        ) : null}
+      </div>
+    </li>
   );
 }
 

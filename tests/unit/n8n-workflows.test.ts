@@ -47,6 +47,7 @@ const JOB_TYPE_OF_FILE: Record<string, keyof typeof N8N_JOB_WEBHOOKS> = {
   "c-crm-sync.json": "crm.sync",
   "e-appointment-scheduling.json": "calendar.create",
   "f-gmail-ingestion.json": "gmail.ingest",
+  "g-error-recovery.json": "recovery.sweep",
 };
 
 /** Nodes in run order: breadth-first from the trigger, outputs in order. */

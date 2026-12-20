@@ -45,6 +45,7 @@ export default defineConfig({
         // Many demo sessions start from 127.0.0.1 during a run.
         env: {
           DEMO_STARTS_PER_IP_PER_HOUR: "10000",
+          AUTH_ATTEMPTS_PER_IP_PER_HOUR: "10000",
           // Test-only value for the cleanup cron endpoint (never a real secret).
           CRON_SECRET: E2E_CRON_SECRET,
           LEAD_WEBHOOK_SECRET: E2E_LEAD_WEBHOOK_SECRET,

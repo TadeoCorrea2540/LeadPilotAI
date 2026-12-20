@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env/public";
@@ -13,8 +14,18 @@ import {
   type FormState,
 } from "@/lib/validation/auth";
 import { logger } from "@/lib/logger";
+import { serverEnv } from "@/lib/env/server";
+import { clientIpFromHeaders } from "@/lib/security/client-ip";
+import { allowPublicForm, type AuthForm } from "@/lib/security/rate-limit";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
+const TOO_MANY = "Too many attempts from your network. Wait a while and try again.";
+
+/** Per-IP budget for the public auth forms (checked after validation, before Supabase). */
+async function allowed(form: AuthForm): Promise<boolean> {
+  const ip = clientIpFromHeaders(await headers());
+  return allowPublicForm(form, ip, serverEnv().AUTH_ATTEMPTS_PER_IP_PER_HOUR);
+}
 
 function confirmUrl(next: string): string {
   return `${publicEnv.NEXT_PUBLIC_SITE_URL}/auth/confirm?next=${encodeURIComponent(next)}`;
@@ -26,6 +37,7 @@ export async function signInAction(_: FormState, formData: FormData): Promise<Fo
   if (!parsed.success) {
     return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values: { email } };
   }
+  if (!(await allowed("sign-in"))) return { status: "error", message: TOO_MANY, values: { email } };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
@@ -50,6 +62,7 @@ export async function signUpAction(_: FormState, formData: FormData): Promise<Fo
   if (!parsed.success) {
     return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
   }
+  if (!(await allowed("sign-up"))) return { status: "error", message: TOO_MANY, values };
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
@@ -88,6 +101,9 @@ export async function forgotPasswordAction(_: FormState, formData: FormData): Pr
       fieldErrors: fieldErrorsOf(parsed.error),
       values: { email: String(formData.get("email") ?? "") },
     };
+  }
+  if (!(await allowed("password-reset"))) {
+    return { status: "error", message: TOO_MANY, values: { email: parsed.data.email } };
   }
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {

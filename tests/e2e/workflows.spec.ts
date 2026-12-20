@@ -21,7 +21,7 @@ test("workflow overview → diagram with per-step status → pick a run from his
   const gmail = page.locator('a[data-workflow="gmail_ingestion"]');
   await expect(gmail.getByText("Runs in the app")).toBeVisible();
   const recovery = page.locator('a[data-workflow="error_recovery"]');
-  await expect(recovery.getByText("Planned · M18")).toBeVisible();
+  await expect(recovery.getByText("Runs in the app")).toBeVisible();
 
   await page.locator('a[data-workflow="email_generation"]').click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("D · Email draft generation");

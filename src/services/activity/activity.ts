@@ -57,6 +57,8 @@ function entityHref(type: string | null, id: string | null): string | null {
       return `/app/email?draft=${id}`;
     case "integration":
       return "/app/integrations";
+    case "job":
+      return "/app/workflows/error_recovery";
     default:
       return null;
   }
@@ -65,6 +67,7 @@ function entityHref(type: string | null, id: string | null): string | null {
 const ENTITY_NAMES: Record<string, string> = {
   email_draft: "the draft",
   integration: "Integrations",
+  job: "Recovery queue",
 };
 
 function entityLabel(

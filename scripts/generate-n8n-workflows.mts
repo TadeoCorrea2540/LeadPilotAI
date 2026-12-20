@@ -436,6 +436,25 @@ jobWorkflow({
   },
 });
 
+// ── G. Error handling & recovery ─────────────────────────────────────────────
+jobWorkflow({
+  file: "g-error-recovery.json",
+  wf: "g",
+  name: "LeadPilot · G · Error handling & recovery",
+  description:
+    "Runs a recovery pass for one workspace: failed jobs are looked at once; idempotent ones are queued again, sends and bookings always go to a person.",
+  path: "leadpilot-g-recovery",
+  trigger: {
+    name: "Recovery pass",
+    note: "LeadPilot's job sweeper hands over a recovery.sweep job when a workspace has failures nobody has looked at (at most every 10 minutes).",
+    step: "schedule",
+  },
+  run: {
+    note: "LeadPilot finds the new failures, queues the safe ones once more (15 minutes later), leaves the rest in the recovery queue and notifies the workspace's admins. It never repeats an email send or a calendar booking.",
+    steps: ["detect_failed_jobs", "retry_safe_jobs", "mark_needs_review", "notify_admin"],
+  },
+});
+
 // ── D. Email draft generation ────────────────────────────────────────────────
 jobWorkflow({
   file: "d-email-draft.json",

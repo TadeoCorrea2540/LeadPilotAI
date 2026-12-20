@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { AiError } from "@/lib/ai/errors";
+import { decideAfterFailure } from "@/lib/jobs/retry-policy";
 import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { DbClient } from "@/lib/supabase/server";
@@ -14,14 +14,13 @@ import { generateDraftHandler, sendEmailHandler } from "@/services/email/handler
 import { gmailIngestHandler } from "@/services/ingestion/gmail";
 import { integrationTestHandler } from "@/services/integrations/integrations";
 import { qualifyLeadHandler } from "@/services/qualification/handler";
+import { recoverySweepHandler } from "@/services/recovery/recovery";
 import { PermanentJobError, type Job, type JobDeps, type JobHandler } from "./types";
 
 type HandlerSpec = {
   run: JobHandler;
   /** Human name used in failure notifications. */
   label: string;
-  /** Transient errors are retried with backoff. Never for external sends. */
-  retryTransient: boolean;
   /** Mark the job's lead needs_review when the job ultimately fails. */
   flagLeadOnFailure: boolean;
   link: (job: Job) => string;
@@ -37,21 +36,18 @@ const HANDLERS: Record<string, HandlerSpec> = {
   "lead.qualify": {
     run: qualifyLeadHandler,
     label: "Lead qualification",
-    retryTransient: true,
     flagLeadOnFailure: true,
     link: leadLink,
   },
   "ai.email_draft": {
     run: generateDraftHandler,
     label: "Email draft",
-    retryTransient: true,
     flagLeadOnFailure: false,
     link: leadLink,
   },
   "email.send": {
     run: sendEmailHandler,
     label: "Email send",
-    retryTransient: false,
     flagLeadOnFailure: false,
     link: draftLink,
   },
@@ -59,7 +55,6 @@ const HANDLERS: Record<string, HandlerSpec> = {
   "crm.sync": {
     run: crmSyncHandler,
     label: "HubSpot sync",
-    retryTransient: true,
     flagLeadOnFailure: false,
     link: leadLink,
   },
@@ -67,28 +62,24 @@ const HANDLERS: Record<string, HandlerSpec> = {
   "calendar.create": {
     run: createEventHandler,
     label: "Meeting booking",
-    retryTransient: false,
     flagLeadOnFailure: false,
     link: leadLink,
   },
   "calendar.update": {
     run: moveEventHandler,
     label: "Meeting reschedule",
-    retryTransient: true,
     flagLeadOnFailure: false,
     link: leadLink,
   },
   "calendar.cancel": {
     run: cancelEventHandler,
     label: "Meeting cancellation",
-    retryTransient: true,
     flagLeadOnFailure: false,
     link: leadLink,
   }, // Safe to retry: messages are recorded by id, so a repeat skips them.
   "gmail.ingest": {
     run: gmailIngestHandler,
     label: "Inbox check",
-    retryTransient: true,
     flagLeadOnFailure: false,
     link: () => "/app/leads/import",
   },
@@ -96,16 +87,20 @@ const HANDLERS: Record<string, HandlerSpec> = {
   "integration.test": {
     run: integrationTestHandler,
     label: "Connection test",
-    retryTransient: false,
     flagLeadOnFailure: false,
     link: () => "/app/integrations",
   },
+  // Workflow G: one recovery pass over a workspace's new failures.
+  "recovery.sweep": {
+    run: recoverySweepHandler,
+    label: "Error recovery",
+    flagLeadOnFailure: false,
+    link: () => "/app/workflows/error_recovery",
+  },
 };
 
-/** Exponential backoff for transient failures: 60s, 120s, 240s, … capped at 1h. */
-export function retryDelaySeconds(attempt: number): number {
-  return Math.min(3600, 2 ** attempt * 30);
-}
+/** Every job type the worker runs. */
+export const JOB_TYPES = Object.keys(HANDLERS);
 
 const WORKER_ID = `inline-${randomUUID().slice(0, 8)}`;
 
@@ -170,28 +165,41 @@ async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["stat
     await startFollowUps(outcome.followUpJobIds);
     return outcome.status;
   } catch (error) {
+    // Retries are decided by the shared policy: transient failures of
+    // idempotent job types only (never sends or bookings), with jittered backoff.
     const permanent = error instanceof PermanentJobError;
-    const transient =
-      spec.retryTransient && !permanent && (error instanceof AiError ? error.transient : true);
+    const decision = decideAfterFailure({
+      type: job.type,
+      error,
+      attempts: job.attempts,
+      maxAttempts: job.max_attempts,
+    });
     const message = (error instanceof Error ? error.message : "Job failed").slice(0, 1000);
-    logger.warn("job.failed", { jobId: job.id, type: job.type, attempt: job.attempts, transient });
+    logger.warn("job.failed", {
+      jobId: job.id,
+      type: job.type,
+      attempt: job.attempts,
+      decision: decision.action,
+      reason: decision.reason,
+    });
 
-    if (transient && job.attempts < job.max_attempts) {
+    if (decision.action === "retry") {
       await settle({
         status: "queued",
         last_error: message,
-        next_run_at: new Date(Date.now() + retryDelaySeconds(job.attempts) * 1000).toISOString(),
+        next_run_at: new Date(Date.now() + decision.delaySeconds * 1000).toISOString(),
       });
       return "queued";
     }
-    const status = transient ? "dead" : "failed";
+    const status = decision.action;
     await settle({ status, last_error: message, finished_at: new Date().toISOString() });
     if (spec.flagLeadOnFailure && (!permanent || error.flagLead)) await flagLead(db, job);
     await notifyCreator(db, job, "job.failed", {
       title: `${spec.label} needs review`,
-      body: transient
-        ? `${spec.label} failed ${job.attempts} times and was stopped: ${message}`
-        : `${spec.label} could not complete: ${message}`,
+      body:
+        status === "dead"
+          ? `${spec.label} failed ${job.attempts} times and was stopped: ${message}`
+          : `${spec.label} could not complete: ${message}`,
       link: spec.link(job),
     });
     return status;

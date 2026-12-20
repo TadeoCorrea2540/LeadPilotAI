@@ -380,6 +380,7 @@ export type Database = {
       automation_jobs: {
         Row: {
           attempts: number;
+          auto_retries: number;
           correlation_id: string;
           created_at: string;
           created_by: string | null;
@@ -390,9 +391,13 @@ export type Database = {
           lead_id: string | null;
           locked_at: string | null;
           locked_by: string | null;
+          manual_retries: number;
           max_attempts: number;
           next_run_at: string;
           payload: NonNullable<Json>;
+          recovery_checked_at: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
           status: string;
           type: string;
           updated_at: string;
@@ -401,6 +406,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           attempts?: number;
+          auto_retries?: number;
           correlation_id?: string;
           created_at?: string;
           created_by?: string | null;
@@ -411,9 +417,13 @@ export type Database = {
           lead_id?: string | null;
           locked_at?: string | null;
           locked_by?: string | null;
+          manual_retries?: number;
           max_attempts?: number;
           next_run_at?: string;
           payload?: NonNullable<Json>;
+          recovery_checked_at?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
           status?: string;
           type: string;
           updated_at?: string;
@@ -421,6 +431,7 @@ export type Database = {
         };
         Update: {
           attempts?: number;
+          auto_retries?: number;
           correlation_id?: string;
           created_at?: string;
           created_by?: string | null;
@@ -431,9 +442,13 @@ export type Database = {
           lead_id?: string | null;
           locked_at?: string | null;
           locked_by?: string | null;
+          manual_retries?: number;
           max_attempts?: number;
           next_run_at?: string;
           payload?: NonNullable<Json>;
+          recovery_checked_at?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
           status?: string;
           type?: string;
           updated_at?: string;
@@ -1691,6 +1706,7 @@ export type Database = {
         Args: { p_job_id: string; p_worker: string };
         Returns: {
           attempts: number;
+          auto_retries: number;
           correlation_id: string;
           created_at: string;
           created_by: string | null;
@@ -1701,9 +1717,13 @@ export type Database = {
           lead_id: string | null;
           locked_at: string | null;
           locked_by: string | null;
+          manual_retries: number;
           max_attempts: number;
           next_run_at: string;
           payload: NonNullable<Json>;
+          recovery_checked_at: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
           status: string;
           type: string;
           updated_at: string;
@@ -1720,6 +1740,7 @@ export type Database = {
         Args: { p_types?: string[]; p_worker: string };
         Returns: {
           attempts: number;
+          auto_retries: number;
           correlation_id: string;
           created_at: string;
           created_by: string | null;
@@ -1730,9 +1751,13 @@ export type Database = {
           lead_id: string | null;
           locked_at: string | null;
           locked_by: string | null;
+          manual_retries: number;
           max_attempts: number;
           next_run_at: string;
           payload: NonNullable<Json>;
+          recovery_checked_at: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
           status: string;
           type: string;
           updated_at: string;
@@ -1795,6 +1820,7 @@ export type Database = {
       };
       create_workspace: { Args: { p_name: string }; Returns: string };
       demo_remap: { Args: { old_id: string; ws: string }; Returns: string };
+      dismiss_job: { Args: { p_job_id: string }; Returns: undefined };
       edit_email_draft: {
         Args: {
           p_body: string;
@@ -1884,6 +1910,7 @@ export type Database = {
         Returns: boolean;
       };
       is_service_role: { Args: Record<PropertyKey, never>; Returns: boolean };
+      job_is_safe_to_retry: { Args: { p_type: string }; Returns: boolean };
       move_lead_stage: {
         Args: {
           p_expected_stage?: string;
@@ -1970,6 +1997,10 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      prune_operational_data: {
+        Args: { p_buckets_older_than?: string; p_receipts_older_than?: string };
+        Returns: Json;
       };
       purge_expired_demo_workspaces: {
         Args: { p_limit?: number };
@@ -2134,6 +2165,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      recover_failed_jobs: { Args: { p_limit?: number; p_workspace_id: string }; Returns: Json };
       reject_email_draft: {
         Args: { p_draft_id: string; p_reason?: string; p_version: number };
         Returns: {
@@ -2261,6 +2293,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      retry_job: { Args: { p_job_id: string }; Returns: Json };
       save_generated_draft: {
         Args: {
           p_actor_id?: string;

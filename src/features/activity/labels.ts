@@ -26,6 +26,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "workspace.email_settings_updated": "updated the email settings",
   "integration.test_requested": "requested a connection test",
   "integration.tested": "recorded a connection test",
+  "job.retry_requested": "retried a failed job",
+  "job.dismissed": "dismissed a failed job",
 };
 
 export const actionLabel = (action: string) => ACTION_LABELS[action] ?? action;

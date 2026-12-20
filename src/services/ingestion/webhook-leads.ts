@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Json } from "@/types/database.types";
 import { logger } from "@/lib/logger";
+import { clientIpFromHeaders, ipRateLimitKey } from "@/lib/security/client-ip";
 import { hitRateLimit } from "@/lib/security/rate-limit";
 import {
   SIGNATURE_HEADERS,
@@ -21,6 +22,8 @@ import { claimReceipt, RECEIPT_ANSWERS, releaseReceipt, responseFromResult } fro
 
 /** Leads one workspace may push per minute. */
 export const LEAD_WEBHOOK_PER_MINUTE = 120;
+/** Requests per client IP per minute, counted before the signature is checked. */
+export const LEAD_WEBHOOK_PER_IP_PER_MINUTE = 300;
 /** Largest accepted body. */
 export const LEAD_WEBHOOK_MAX_BYTES = 64 * 1024;
 
@@ -77,6 +80,15 @@ export async function ingestWebhookLead(
   const workspaceId = req.workspaceId.toLowerCase();
   if (!recordId.safeParse(workspaceId).success) {
     return { status: 404, body: { error: "not_found" } };
+  }
+
+  // Unsigned noise is limited too: per client IP, before any signature work.
+  const ip = clientIpFromHeaders(req.headers);
+  if (
+    ip !== "unknown" &&
+    !(await hitRateLimit(ipRateLimitKey("lead-webhook", ip), 60, LEAD_WEBHOOK_PER_IP_PER_MINUTE))
+  ) {
+    return { status: 429, body: { error: "rate_limited", retry_after_seconds: 60 } };
   }
 
   const key = workspaceWebhookKey(req.masterSecret, workspaceId);

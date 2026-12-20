@@ -4,9 +4,16 @@ export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export type GoogleOAuthConfig = { clientId: string; clientSecret: string; refreshToken: string };
 
-/** The refresh token could not be exchanged. Nothing reached the API yet. */
+/**
+ * The refresh token could not be exchanged. Nothing reached the API yet.
+ * `transient`: Google couldn't be reached or was busy (worth retrying later);
+ * otherwise the credentials were refused.
+ */
 export class GoogleAuthError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly transient = false,
+  ) {
     super(message);
     this.name = "GoogleAuthError";
   }
@@ -45,9 +52,13 @@ export async function googleToken(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new GoogleAuthError("Could not reach Google to authorize the request.");
+    throw new GoogleAuthError("Could not reach Google to authorize the request.", true);
   }
-  if (!res.ok) throw new GoogleAuthError(`Google authorization failed (HTTP ${res.status}).`);
+  if (!res.ok)
+    throw new GoogleAuthError(
+      `Google authorization failed (HTTP ${res.status}).`,
+      res.status === 429 || res.status >= 500,
+    );
   const json = (await res.json().catch(() => null)) as {
     access_token?: unknown;
     scope?: unknown;

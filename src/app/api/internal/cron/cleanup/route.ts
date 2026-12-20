@@ -6,7 +6,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { purgeExpiredDemos } from "@/services/demo/demo";
 
 /**
- * Scheduled cleanup of expired demo workspaces. Vercel Cron calls it with
+ * Scheduled cleanup: expired demo workspaces, webhook receipts older than 30
+ * days (replays are refused by their signature timestamp long before) and old
+ * rate-limit windows. Vercel Cron calls it with
  * `Authorization: Bearer $CRON_SECRET`; anything else is rejected.
  */
 async function handle(request: NextRequest) {
@@ -19,8 +21,11 @@ async function handle(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   try {
-    const result = await purgeExpiredDemos(createSupabaseAdminClient());
-    return NextResponse.json({ ok: true, ...result });
+    const db = createSupabaseAdminClient();
+    const result = await purgeExpiredDemos(db);
+    const { data: pruned, error } = await db.rpc("prune_operational_data", {});
+    if (error) throw error;
+    return NextResponse.json({ ok: true, ...result, pruned });
   } catch (error) {
     logger.error("cron.cleanup_failed", { error });
     return NextResponse.json({ error: "cleanup_failed" }, { status: 500 });

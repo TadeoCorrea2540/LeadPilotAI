@@ -475,9 +475,11 @@ function execution(
     trigger:
       key === "lead_ingestion"
         ? "webhook"
-        : ["email_generation", "email_delivery", "appointment_scheduling"].includes(key)
-          ? "manual"
-          : "system",
+        : key === "error_recovery"
+          ? "schedule"
+          : ["email_generation", "email_delivery", "appointment_scheduling"].includes(key)
+            ? "manual"
+            : "system",
     status,
     lead_id: leadId,
     is_simulated: true,
@@ -883,19 +885,18 @@ execution(
   null,
   hoursFromAnchor(-20),
   [
-    { key: "detect_failed_jobs", type: "database", ms: 35 },
+    { key: "detect_failed_jobs", type: "database", ms: 35, detail: { found: 2 } },
     {
-      key: "retry_crm_sync",
-      type: "integration",
-      ms: 640,
-      status: "failed",
-      detail: { reason: "simulated 429" },
+      key: "retry_safe_jobs",
+      type: "database",
+      ms: 6,
+      detail: { queued: 1, types: { "crm.sync": 1 }, delay: "15 minutes" },
     },
-    { key: "mark_needs_review", type: "decision", ms: 4 },
-    { key: "notify_admin", type: "notification", ms: 22 },
+    { key: "mark_needs_review", type: "decision", ms: 4, detail: { for_person: 1 } },
+    { key: "notify_admin", type: "notification", ms: 22, detail: { notified: 1 } },
   ],
   "needs_review",
-  "Retry limit reached for a simulated CRM sync; flagged for human review.",
+  "1 job queued again, 1 for a person.",
 );
 
 function evidenceFor(
