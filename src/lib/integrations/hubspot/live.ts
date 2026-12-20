@@ -58,7 +58,12 @@ function idOf(r: Reply, what: string): string {
   throw new CrmError("invalid", `HubSpot returned an unexpected response while trying to ${what}.`);
 }
 
-export function createHubSpotCrm(config: Config): CrmAdapter {
+export type HubSpotCrm = CrmAdapter & {
+  /** Read-only token check: GET /crm/v3/objects/contacts?limit=1 (401 bad token, 403 missing scope). */
+  check(): Promise<void>;
+};
+
+export function createHubSpotCrm(config: Config): HubSpotCrm {
   const base = (config.baseUrl ?? HUBSPOT_API_URL).replace(/\/$/, "");
   const fetchImpl = config.fetchImpl ?? fetch;
   const timeoutMs = config.timeoutMs ?? TIMEOUT_MS;
@@ -155,6 +160,11 @@ export function createHubSpotCrm(config: Config): CrmAdapter {
     );
 
   return {
+    async check() {
+      const what = "read contacts";
+      const r = await call("GET", "/crm/v3/objects/contacts?limit=1", what);
+      if (!ok(r)) throw failure(what, r);
+    },
     name: "hubspot",
     simulated: false,
     async upsertContact(input) {

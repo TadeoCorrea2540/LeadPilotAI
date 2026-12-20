@@ -18,6 +18,19 @@ export async function googleAccessToken(
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 15_000,
 ): Promise<string> {
+  return (await googleToken(config, fetchImpl, timeoutMs)).accessToken;
+}
+
+/**
+ * Same exchange, also returning the scopes granted to the token (the token
+ * response's space-separated `scope` field), so a connection test can say
+ * which permission is missing.
+ */
+export async function googleToken(
+  config: GoogleOAuthConfig,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = 15_000,
+): Promise<{ accessToken: string; scopes: string[] }> {
   let res: Response;
   try {
     res = await fetchImpl(GOOGLE_TOKEN_URL, {
@@ -35,8 +48,21 @@ export async function googleAccessToken(
     throw new GoogleAuthError("Could not reach Google to authorize the request.");
   }
   if (!res.ok) throw new GoogleAuthError(`Google authorization failed (HTTP ${res.status}).`);
-  const json = (await res.json().catch(() => null)) as { access_token?: unknown } | null;
+  const json = (await res.json().catch(() => null)) as {
+    access_token?: unknown;
+    scope?: unknown;
+  } | null;
   if (typeof json?.access_token !== "string")
     throw new GoogleAuthError("Google authorization returned no access token.");
-  return json.access_token;
+  const scopes =
+    typeof json.scope === "string"
+      ? json.scope.split(" ").filter((x) => /^https?:\/\/\S+$/.test(x))
+      : [];
+  return { accessToken: json.access_token, scopes };
 }
+
+export const GOOGLE_SCOPES = {
+  gmailSend: "https://www.googleapis.com/auth/gmail.send",
+  gmailRead: "https://www.googleapis.com/auth/gmail.readonly",
+  calendar: "https://www.googleapis.com/auth/calendar",
+} as const;

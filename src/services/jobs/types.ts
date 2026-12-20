@@ -3,6 +3,8 @@ import type { EmailSender } from "@/lib/integrations/email/types";
 import type { CalendarAdapter } from "@/lib/integrations/calendar/types";
 import type { CrmAdapter } from "@/lib/integrations/hubspot/types";
 import type { InboxAdapter } from "@/lib/integrations/gmail-inbox/types";
+import type { ConnectionTestResult } from "@/lib/integrations/connection-test";
+import type { IntegrationProvider } from "@/lib/integrations/status";
 import type { DbClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database.types";
 
@@ -29,6 +31,11 @@ export type JobDeps = {
   calendar?: CalendarAdapter;
   /** Overrides the inbox chosen for the workspace (tests). */
   inbox?: InboxAdapter;
+  /** Overrides the connection test (tests). */
+  connectionTest?: (
+    provider: IntegrationProvider,
+    ws: { id: string; isDemo: boolean },
+  ) => Promise<ConnectionTestResult>;
   /** Set when n8n sequenced this run (its callback); recorded on the execution. */
   orchestration?: { driver: "n8n"; n8nExecutionId: string | null };
 };

@@ -40,7 +40,7 @@ test("dashboard: KPIs, date ranges, chart tables and activity panels", async ({ 
   // Activity: things waiting for a person, simulated integrations never "Connected".
   await expect(page.locator('[data-panel="pending"] [data-action]').first()).toBeVisible();
   const integrations = page.locator('[data-panel="integrations"]');
-  await expect(integrations.getByText("Simulated").first()).toBeVisible();
+  await expect(integrations.getByText("Demo mode").first()).toBeVisible();
   await expect(integrations.getByText("Connected", { exact: true })).toHaveCount(0);
   await expect(page.locator('[data-panel="recommendations"]')).toContainText("Simulated AI");
 

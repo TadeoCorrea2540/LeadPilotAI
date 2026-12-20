@@ -54,3 +54,32 @@ export function createN8nOrchestrator(config: N8nConfig): Orchestrator {
     },
   };
 }
+
+/**
+ * Reachability check: GET <instance>/healthz, which n8n's main server always
+ * serves (200 = reachable; it doesn't check n8n's database). The instance is
+ * the origin of N8N_WEBHOOK_BASE_URL (webhooks live under /webhook on it).
+ */
+export async function checkN8n(
+  webhookBaseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = 5000,
+): Promise<{ ok: boolean; message: string }> {
+  let url: URL;
+  try {
+    url = new URL("/healthz", new URL(webhookBaseUrl).origin);
+  } catch {
+    return { ok: false, message: "N8N_WEBHOOK_BASE_URL isn't a valid URL." };
+  }
+  try {
+    const res = await fetchImpl(url, {
+      redirect: "error",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return res.status === 200
+      ? { ok: true, message: "n8n answered its health check." }
+      : { ok: false, message: `n8n's health check answered HTTP ${res.status}.` };
+  } catch {
+    return { ok: false, message: "n8n could not be reached (health check)." };
+  }
+}

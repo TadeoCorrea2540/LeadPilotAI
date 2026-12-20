@@ -12,6 +12,7 @@ import {
 import { crmSyncHandler } from "@/services/crm/sync";
 import { generateDraftHandler, sendEmailHandler } from "@/services/email/handlers";
 import { gmailIngestHandler } from "@/services/ingestion/gmail";
+import { integrationTestHandler } from "@/services/integrations/integrations";
 import { qualifyLeadHandler } from "@/services/qualification/handler";
 import { PermanentJobError, type Job, type JobDeps, type JobHandler } from "./types";
 
@@ -90,6 +91,14 @@ const HANDLERS: Record<string, HandlerSpec> = {
     retryTransient: true,
     flagLeadOnFailure: false,
     link: () => "/app/leads/import",
+  },
+  // Read-only, but a person asked for it: one attempt, the result is shown.
+  "integration.test": {
+    run: integrationTestHandler,
+    label: "Connection test",
+    retryTransient: false,
+    flagLeadOnFailure: false,
+    link: () => "/app/integrations",
   },
 };
 

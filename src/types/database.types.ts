@@ -2105,6 +2105,35 @@ export type Database = {
         };
         Returns: Json;
       };
+      record_integration_test: {
+        Args: {
+          p_account_label?: string;
+          p_demo: boolean;
+          p_message: string;
+          p_ok: boolean;
+          p_provider: string;
+          p_workspace_id: string;
+        };
+        Returns: {
+          account_label: string | null;
+          created_at: string;
+          id: string;
+          last_error: string | null;
+          last_sync_at: string | null;
+          last_test_at: string | null;
+          mode: string;
+          provider: string;
+          status: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "integrations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       reject_email_draft: {
         Args: { p_draft_id: string; p_reason?: string; p_version: number };
         Returns: {
@@ -2151,6 +2180,10 @@ export type Database = {
       request_email_send: {
         Args: { p_content_hash: string; p_draft_id: string; p_version: number };
         Returns: string;
+      };
+      request_integration_test: {
+        Args: { p_provider: string; p_workspace_id: string };
+        Returns: Json;
       };
       require_member: {
         Args: { min_role: Database["public"]["Enums"]["member_role"]; ws: string };

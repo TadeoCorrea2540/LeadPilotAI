@@ -1,6 +1,12 @@
 import "server-only";
 import type { Ctx } from "@/lib/auth/session";
 import { toAppError } from "@/lib/db/errors";
+import { serverEnv } from "@/lib/env/server";
+import {
+  INTEGRATION_PROVIDERS,
+  integrationConfig,
+  integrationState,
+} from "@/lib/integrations/status";
 import {
   BOOKED_STATUSES,
   acquisition,
@@ -231,7 +237,7 @@ export async function getDashboardActivity(ctx: Ctx): Promise<DashboardActivity>
         .limit(4),
       ctx.supabase
         .from("integrations")
-        .select("provider, mode, status, last_sync_at, last_error")
+        .select("provider, mode, status, last_sync_at, last_test_at, last_error")
         .eq("workspace_id", ws),
     ]);
   for (const r of [
@@ -345,12 +351,22 @@ export async function getDashboardActivity(ctx: Ctx): Promise<DashboardActivity>
         (reviewLeads.count ?? 0) +
         (reviewRuns.count ?? 0),
     },
-    integrations: (integrations.data ?? []).map((i) => ({
-      provider: i.provider,
-      mode: i.mode,
-      status: i.status,
-      lastSyncAt: i.last_sync_at,
-      lastError: i.last_error,
-    })),
+    // Same rules as the integration center: configuration first, then the last live test.
+    integrations: INTEGRATION_PROVIDERS.map((provider) => {
+      const config = integrationConfig(provider, serverEnv(), { id: ws, isDemo: ctx.isDemo });
+      const row = (integrations.data ?? []).find((i) => i.provider === provider);
+      const test =
+        row && (row.mode === "demo") === (config.state === "demo")
+          ? { mode: row.mode, status: row.status, lastTestAt: row.last_test_at }
+          : null;
+      const status = integrationState(config, test);
+      return {
+        provider,
+        mode: config.state === "demo" ? "demo" : "live",
+        status,
+        lastSyncAt: test ? row!.last_sync_at : null,
+        lastError: status === "error" ? (row?.last_error ?? null) : null,
+      };
+    }),
   };
 }

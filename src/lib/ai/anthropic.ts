@@ -126,3 +126,31 @@ export function createAnthropicProvider(apiKey: string): AiProvider {
     },
   };
 }
+
+/**
+ * Free key check: the Models API's retrieve call for the configured model
+ * (no tokens are generated). Confirms the key works and can use that model.
+ */
+export async function checkAnthropic(
+  apiKey: string,
+  model: string,
+  fetchImpl?: typeof fetch,
+): Promise<{ ok: boolean; message: string }> {
+  const client = new Anthropic({ apiKey, maxRetries: 0, timeout: 15_000, fetch: fetchImpl });
+  try {
+    await client.models.retrieve(model);
+    return { ok: true, message: `The API key works and can use ${model}.` };
+  } catch (error) {
+    const code = codeFor(error);
+    if (error instanceof Anthropic.NotFoundError)
+      return { ok: false, message: `The API key works, but the model ${model} wasn't found.` };
+    const messages: Record<string, string> = {
+      auth: "The Claude API refused the API key.",
+      rate_limited: "The Claude API rate limit was reached; try again later.",
+      timeout: "The Claude API didn't answer in time.",
+      network: "The Claude API could not be reached.",
+      overloaded: "The Claude API is overloaded; try again later.",
+    };
+    return { ok: false, message: messages[code] ?? `The Claude API check failed (${code}).` };
+  }
+}

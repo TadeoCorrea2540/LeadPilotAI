@@ -216,7 +216,8 @@ describe("role enforcement inside a workspace", () => {
       .update({ status: "error" })
       .eq("workspace_id", wsA)
       .select();
-    expect(integration.data).toEqual([]);
+    // Since M17 no member role may write integrations at all (the worker records tests).
+    expect(integration.error?.code).toBe("42501");
 
     const promote = await operatorA.db
       .from("workspace_members")

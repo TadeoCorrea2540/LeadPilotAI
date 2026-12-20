@@ -64,7 +64,12 @@ function failure(what: string, r: Reply): CalendarError {
 
 const zoned = (instant: Date, timeZone: string) => ({ dateTime: instant.toISOString(), timeZone });
 
-export function createGoogleCalendar(config: Config): CalendarAdapter {
+export type GoogleCalendar = CalendarAdapter & {
+  /** Read-only check: calendars.get on the configured calendar (its time zone). */
+  describe(): Promise<{ timeZone: string | null }>;
+};
+
+export function createGoogleCalendar(config: Config): GoogleCalendar {
   const base = (config.baseUrl ?? GOOGLE_CALENDAR_API).replace(/\/$/, "");
   const fetchImpl = config.fetchImpl ?? fetch;
   const timeoutMs = config.timeoutMs ?? TIMEOUT_MS;
@@ -124,6 +129,17 @@ export function createGoogleCalendar(config: Config): CalendarAdapter {
   return {
     name: "google_calendar",
     simulated: false,
+
+    async describe() {
+      const what = "read the calendar";
+      const r = await call("GET", `/calendars/${calendar}`, what);
+      if (r.networkError) throw unreachable(what);
+      if (!ok(r)) throw failure(what, r);
+      const tz = r.json?.timeZone;
+      return {
+        timeZone: typeof tz === "string" && /^[A-Za-z_/+\-0-9]{1,64}$/.test(tz) ? tz : null,
+      };
+    },
 
     async freeBusy(range: TimeRange) {
       const what = "check availability";

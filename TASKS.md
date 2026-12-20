@@ -230,11 +230,19 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Not verified live:** no Google account is connected; the live inbox ran only against a fake Gmail API in tests.
 - **Accept:** ✔ Re-ingesting the same message is a no-op (integration: second check reads nothing, creates nothing, spends no AI; three concurrent records of one message → one lead; E2E). ✔ Invalid CSV rows are shown with their reasons and skipped; importing the same file again creates nothing (unit, integration, E2E).
 
-### M17. Integration center & activity logs
+### M17. Integration center & activity logs ✅ (2026-12-19)
 
-- [ ] Cards for HubSpot, Gmail, GCal, n8n, AI provider with 5 states, test connection, docs links
-- [ ] Activity log page over `audit_logs` + `execution_events`
-- **Accept:** a missing credential shows "Configuration required", never "Connected"; no secret in any response (test).
+- [x] `/app/integrations`: cards for the AI provider (Claude), Gmail, Google Calendar, HubSpot and n8n with the five states (Connected, Disconnected, Demo mode, Configuration required, Error), description, what each is used for (on/off), last successful sync (from recorded runs and AI calls; "Last simulated run" when simulated), last connection test, sanitized last error with a link to the failed run, setup guide link (D93, D94)
+- [x] Status derived in `lib/integrations/status.ts` from the server configuration first and the last live test second; missing settings listed by name only (D93)
+- [x] "Test connection" (admins): `request_integration_test` (one active job per provider, 30/hour, audited) → job `integration.test` → one read-only check per provider (HubSpot contacts `limit=1`, Google token scopes + label / `calendars.get`, n8n `/healthz`, Claude Models API retrieve) → `record_integration_test` (service role, audited as system); demo workspaces get a simulated test and contact nothing (D95)
+- [x] `integrations` writes revoked for every member role (worker only); members can't enqueue `integration.test` directly (D93)
+- [x] Dashboard integration panel uses the same derived states
+- [x] `/app/activity`: audit trail (admins, per RLS) + workflow runs merged newest first, tabs (All / Audit trail / Workflow runs), period 7/30/90 days and actor filters in the URL, cursor paging ("Older entries"), readable action labels, whitelisted details, failed step + error and simulated / n8n tags on runs, CSV export of the filtered log (`data.export`) (D96)
+- [x] `docs/integrations.md`: settings, scopes and what each connection test does, per provider
+- **Result:** 554 unit ✔ · 195 integration ✔ · 152 E2E ✔ · build ✔ · browser-checked integrations, activity and dashboard at 390/768/1440 in light and dark (no horizontal overflow).
+- **Not verified live:** no external account is connected; every live connection test ran against fake HTTP endpoints in unit tests.
+- Known gap: the demo template seeds no audit rows, so a fresh demo's Audit trail starts with what the visitor does.
+- **Accept:** ✔ A missing credential shows "Configuration required", never "Connected", even after a passing test (unit for every provider). ✔ No secret in any response: config and connection-test results checked against sentinel values, including provider error bodies that echo them (unit); the page only ever receives setting names.
 
 ---
 
