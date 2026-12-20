@@ -216,12 +216,19 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Not verified live:** no Google account is connected; the live adapter ran only against a fake Calendar API in tests. Token refresh uses the same endpoint as the Gmail adapter.
 - **Accept:** ✔ Concurrent double booking rejected (integration: three overlapping requests at once → exactly one wins, the others get 23P01). ✔ Ambiguous create → meeting and job `needs_review`, not retried, slot still held; a person resolves it (integration + stale-lock case).
 
-### M16. Gmail ingestion & CSV import
+### M16. Gmail ingestion & CSV import ✅ (2026-12-19)
 
-- [ ] Gmail label polling (live) / simulated inbox; extraction schema; dedupe by message id
-- [ ] CSV import with row-level validation preview
-- [ ] n8n workflow F JSON (moved from M13, D75)
-- **Accept:** re-ingesting the same message is a no-op; invalid CSV rows shown and skipped.
+- [x] Inbox adapter `lib/integrations/gmail-inbox` (Gmail API v1 live, read-only + fictional sample inbox + registry): label resolved by name, newest messages, `format=full` with base64url text/plain (HTML as text fallback, attachments ignored); endpoints, fields and error reasons checked against developers.google.com (D87)
+- [x] Job `gmail.ingest` (workflow F, one recorded run per message: receive → validate_payload (AI) → deduplicate → create_lead), queued by "Check inbox" or by the cron every 10 minutes for the configured workspace; already-read ids skipped before any read or AI call (D88)
+- [x] Extraction prompt `extract/v1` + simulator; From-header address, verbatim-only fields, untrusted wrapping, `ai_usage_events` with task `extraction` (D89); new leads queue qualification (D90)
+- [x] `inbound_messages` table + `record_inbound_message` (service role) + shared `create_imported_lead`
+- [x] CSV import: RFC 4180 parser (quotes, newlines, BOM, `,`/`;`/tab), header aliases, per-row validation with the lead form's schema, preview (ready / invalid / repeated / already a lead) → `import_csv_leads`; template download (D91)
+- [x] `/app/leads/import` (Gmail | CSV file), "Import" in the Leads header; demo shows "Simulated · sample inbox"
+- [x] n8n workflow F JSON (`f-gmail-ingestion.json`, path `leadpilot-f-gmail`); catalog F "Runs in the app"; landing Gmail copy updated
+- **Result:** 536 unit ✔ · 185 integration ✔ · 144 E2E ✔ · build ✔ · browser-checked the Gmail and CSV tabs at 390/768/1440 in light and dark.
+- Fixed along the way: demo clones made on a weekend could put two seeded meetings on the same Monday at 9:00 (D92); a file picked before hydration was ignored (the picker now waits for React).
+- **Not verified live:** no Google account is connected; the live inbox ran only against a fake Gmail API in tests.
+- **Accept:** ✔ Re-ingesting the same message is a no-op (integration: second check reads nothing, creates nothing, spends no AI; three concurrent records of one message → one lead; E2E). ✔ Invalid CSV rows are shown with their reasons and skipped; importing the same file again creates nothing (unit, integration, E2E).
 
 ### M17. Integration center & activity logs
 
@@ -271,5 +278,5 @@ breakdown → draft → approve → simulated send → execution history), then 
 - Enable anonymous sign-ins in Supabase Auth for the demo
 - Anthropic API key (optional — fixtures work without it)
 - HubSpot developer test account + private app token (optional, M14)
-- Google Cloud project with Gmail + Calendar APIs and a dedicated test inbox (optional, M15–M16)
+- Google Cloud project with Gmail + Calendar APIs and a dedicated test inbox (optional, M15–M16): refresh token with `gmail.readonly` (ingestion), `gmail.send` (delivery) and Calendar scopes; set `GMAIL_INGEST_LABEL` and `GMAIL_INGEST_WORKSPACE_ID`
 - n8n MCP server (optional — enables D1 revisit)

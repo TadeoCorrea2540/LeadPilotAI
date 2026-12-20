@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,14 @@ async function Leads({ searchParams }: Props) {
         actions={
           <>
             {ctx.isDemo ? <Badge variant="simulated">Demo data</Badge> : null}
+            {canWrite ? (
+              <Button asChild variant="outline">
+                <Link href="/app/leads/import">
+                  <Upload aria-hidden />
+                  Import
+                </Link>
+              </Button>
+            ) : null}
             {canWrite ? (
               <Button asChild>
                 <Link href="/app/leads/new">

@@ -17,10 +17,11 @@ The app validates, writes, calls the AI provider and records every step as a wor
 | `d-email-draft.json`            | D · Email draft generation   | `leadpilot-d-draft` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
 | `d2-email-delivery.json`        | D2 · Email delivery          | `leadpilot-d2-send` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
 | `e-appointment-scheduling.json` | E · Appointment scheduling   | `leadpilot-e-schedule` (signed by the app)       | `POST /api/internal/n8n/jobs/run`        |
+| `f-gmail-ingestion.json`        | F · Gmail ingestion          | `leadpilot-f-gmail` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
 
-F (Gmail ingestion) and G (error recovery) are added with the milestones that build their app
-side (M16, M18); a workflow that calls a step the app doesn't have would only fail. C and E call
-the app like B: the HubSpot token and Google credentials stay in the app, never in n8n. E runs
+G (error recovery) is added with M18, which builds its app side; a workflow that calls a step the
+app doesn't have would only fail. C, E and F call the app like B: the HubSpot token and Google
+credentials stay in the app, never in n8n (F needs no Gmail node: the app reads the label). E runs
 only after a person confirmed the slot in the app; a create with an unclear result is never
 retried (n8n doesn't retry it either: the app answers with the job's final state). Each node's notes end with `LeadPilot steps: …`, the catalog steps
 it covers; `tests/unit/n8n-workflows.test.ts` checks them against `src/lib/workflows/catalog.ts`,

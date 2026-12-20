@@ -258,6 +258,7 @@ export const TENANT_TABLES = [
   "notifications",
   "audit_logs",
   "webhook_receipts",
+  "inbound_messages",
   "agent_conversations",
   "agent_messages",
   "agent_tool_calls",

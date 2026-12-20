@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 /** Request types recorded in ai_usage_events.request_type. */
-export type AiTask = "qualification" | "research" | "email_draft" | "agent";
+export type AiTask = "qualification" | "research" | "email_draft" | "agent" | "extraction";
 export type AiProviderName = "anthropic" | "fixture";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 

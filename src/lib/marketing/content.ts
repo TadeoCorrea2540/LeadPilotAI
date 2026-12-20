@@ -162,7 +162,7 @@ export const INTEGRATIONS: readonly {
     key: "gmail",
     name: "Gmail",
     role: "Email delivery",
-    body: "Approved drafts send through Gmail when a deployment opts in, only to allow-listed recipient domains. Reading leads from a Gmail label is planned.",
+    body: "Approved drafts send through Gmail when a deployment opts in, only to allow-listed recipient domains. Leads can also be read from one dedicated Gmail label (read-only).",
     status: AVAILABLE,
   },
   {

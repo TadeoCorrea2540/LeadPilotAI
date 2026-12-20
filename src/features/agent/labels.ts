@@ -26,6 +26,7 @@ export const TASK_LABELS: Record<string, string> = {
   research: "Company research",
   email_draft: "Email drafts",
   agent: "Agent chat",
+  extraction: "Email extraction",
 };
 
 export const AGENT_STATUS: Record<

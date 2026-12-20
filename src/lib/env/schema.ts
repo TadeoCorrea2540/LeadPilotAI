@@ -84,6 +84,8 @@ export const serverEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: optionalString,
   GOOGLE_REFRESH_TOKEN: optionalString,
   GMAIL_INGEST_LABEL: optionalString,
+  // The one workspace that reads GMAIL_INGEST_LABEL (others never see the mailbox).
+  GMAIL_INGEST_WORKSPACE_ID: optionalString,
   GOOGLE_CALENDAR_ID: optionalString,
 
   // Email delivery: simulated unless explicitly switched to gmail (needs the

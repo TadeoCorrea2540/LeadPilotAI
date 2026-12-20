@@ -11,6 +11,7 @@ import {
 } from "@/services/calendar/handlers";
 import { crmSyncHandler } from "@/services/crm/sync";
 import { generateDraftHandler, sendEmailHandler } from "@/services/email/handlers";
+import { gmailIngestHandler } from "@/services/ingestion/gmail";
 import { qualifyLeadHandler } from "@/services/qualification/handler";
 import { PermanentJobError, type Job, type JobDeps, type JobHandler } from "./types";
 
@@ -82,6 +83,13 @@ const HANDLERS: Record<string, HandlerSpec> = {
     retryTransient: true,
     flagLeadOnFailure: false,
     link: leadLink,
+  }, // Safe to retry: messages are recorded by id, so a repeat skips them.
+  "gmail.ingest": {
+    run: gmailIngestHandler,
+    label: "Inbox check",
+    retryTransient: true,
+    flagLeadOnFailure: false,
+    link: () => "/app/leads/import",
   },
 };
 

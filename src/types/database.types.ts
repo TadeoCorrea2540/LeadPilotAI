@@ -791,6 +791,73 @@ export type Database = {
           },
         ];
       };
+      inbound_messages: {
+        Row: {
+          correlation_id: string | null;
+          created_at: string;
+          from_email: string | null;
+          from_name: string | null;
+          id: string;
+          lead_id: string | null;
+          message_id: string;
+          provider: string;
+          reason: string | null;
+          received_at: string | null;
+          status: string;
+          subject: string | null;
+          thread_id: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          correlation_id?: string | null;
+          created_at?: string;
+          from_email?: string | null;
+          from_name?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          message_id: string;
+          provider: string;
+          reason?: string | null;
+          received_at?: string | null;
+          status: string;
+          subject?: string | null;
+          thread_id?: string | null;
+          workspace_id: string;
+        };
+        Update: {
+          correlation_id?: string | null;
+          created_at?: string;
+          from_email?: string | null;
+          from_name?: string | null;
+          id?: string;
+          lead_id?: string | null;
+          message_id?: string;
+          provider?: string;
+          reason?: string | null;
+          received_at?: string | null;
+          status?: string;
+          subject?: string | null;
+          thread_id?: string | null;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "inbound_messages_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inbound_messages_workspace_id_lead_id_fkey";
+            columns: ["workspace_id", "lead_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
       integrations: {
         Row: {
           account_label: string | null;
@@ -1716,6 +1783,16 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      create_imported_lead: {
+        Args: {
+          p_actor?: string;
+          p_correlation_id?: string;
+          p_lead: Json;
+          p_source: string;
+          p_ws: string;
+        };
+        Returns: Json;
+      };
       create_workspace: { Args: { p_name: string }; Returns: string };
       demo_remap: { Args: { old_id: string; ws: string }; Returns: string };
       edit_email_draft: {
@@ -1793,6 +1870,10 @@ export type Database = {
       hit_rate_limit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
+      };
+      import_csv_leads: {
+        Args: { p_file_name?: string; p_rows: Json; p_workspace_id: string };
+        Returns: Json;
       };
       ingest_webhook_lead: {
         Args: { p_correlation_id?: string; p_lead: Json; p_receipt_id: string };
@@ -2011,6 +2092,18 @@ export type Database = {
           p_status: string;
         };
         Returns: undefined;
+      };
+      record_inbound_message: {
+        Args: {
+          p_correlation_id?: string;
+          p_lead: Json;
+          p_message: Json;
+          p_provider: string;
+          p_reason?: string;
+          p_status?: string;
+          p_workspace_id: string;
+        };
+        Returns: Json;
       };
       reject_email_draft: {
         Args: { p_draft_id: string; p_reason?: string; p_version: number };

@@ -447,7 +447,11 @@ function meetingStart(future: boolean): Date {
     day.setUTCDate(day.getUTCDate() + (future ? 1 : -1));
     if (day.getUTCDay() % 6 !== 0) weekdays++;
   }
-  day.setUTCMinutes(9 * 60 + ((n * 5) % 14) * 30);
+  // A clone moves meetings by whole days and a weekend one to the Monday, so
+  // meetings on three consecutive days can share a Monday. Consecutive n get
+  // different slots, and past/future sequences are offset so the first past
+  // and first future meeting (two days apart around the anchor) differ too.
+  day.setUTCMinutes(9 * 60 + ((n * 5 + (future ? 0 : 7)) % 14) * 30);
   return day;
 }
 const usedNames = new Set<string>();
@@ -798,9 +802,12 @@ stagePlan.forEach((stage, i) => {
   }
 
   if (["form", "webhook", "gmail"].includes(source)) {
-    execution(source === "gmail" ? "gmail_ingestion" : "lead_ingestion", leadId, receivedAt, [
-      { key: "receive", type: "trigger", ms: int(5, 20) },
-      { key: "validate_payload", type: "validation", ms: int(2, 10) },
+    const gmail = source === "gmail";
+    execution(gmail ? "gmail_ingestion" : "lead_ingestion", leadId, receivedAt, [
+      { key: "receive", type: "trigger", ms: gmail ? int(180, 420) : int(5, 20) },
+      gmail
+        ? { key: "validate_payload", type: "ai", ms: int(900, 2400) }
+        : { key: "validate_payload", type: "validation", ms: int(2, 10) },
       { key: "deduplicate", type: "database", ms: int(10, 40) },
       { key: "create_lead", type: "database", ms: int(15, 45) },
     ]);

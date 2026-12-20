@@ -417,6 +417,25 @@ jobWorkflow({
   },
 });
 
+// ── F. Gmail ingestion ───────────────────────────────────────────────────────
+jobWorkflow({
+  file: "f-gmail-ingestion.json",
+  wf: "f",
+  name: "LeadPilot · F · Gmail ingestion",
+  description:
+    "Runs an inbox check (scheduled or “Check inbox”). Reads only the configured label; each message becomes a lead at most once.",
+  path: "leadpilot-f-gmail",
+  trigger: {
+    name: "Inbox check",
+    note: "LeadPilot hands over a gmail.ingest job, queued by its cron or by a person. n8n needs no Gmail credential: the app reads the label.",
+    step: [],
+  },
+  run: {
+    note: "LeadPilot reads new messages in the label (read-only), extracts each sender with AI, skips messages it already read and existing leads, creates the rest and queues qualification (workflow B).",
+    steps: ["receive", "validate_payload", "deduplicate", "create_lead", "handoff_qualification"],
+  },
+});
+
 // ── D. Email draft generation ────────────────────────────────────────────────
 jobWorkflow({
   file: "d-email-draft.json",
