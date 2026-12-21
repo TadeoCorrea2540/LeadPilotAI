@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { can, type Role } from "@/lib/auth/permissions";
 import type { Ctx } from "@/lib/auth/session";
 import { AppError } from "@/lib/db/errors";
 import { createSimulatedAgent } from "@/lib/ai/agent/simulated";
@@ -15,6 +14,7 @@ import {
   cleanup,
   createUser,
   createWorkspaceFor,
+  ctxFor,
   type TestUser,
 } from "./helpers";
 
@@ -34,24 +34,6 @@ const simulated: AgentChoice = {
   modelId: "fixture:agent",
   reason: "fixture",
 };
-
-function ctxFor(user: TestUser, workspaceId: string, role: Role): Ctx {
-  return {
-    supabase: user.db,
-    user: { id: user.id, email: user.email, isAnonymous: false },
-    workspace: {
-      id: workspaceId,
-      name: "Agent test",
-      slug: "agent-test",
-      isDemo: false,
-      demoExpiresAt: null,
-      role,
-    },
-    role,
-    isDemo: false,
-    can: (p) => can(role, p),
-  };
-}
 
 async function insertLead(workspaceId: string, name: string, extra: Record<string, unknown> = {}) {
   const { data, error } = await admin

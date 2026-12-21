@@ -352,7 +352,10 @@ describe("qualification job", () => {
     expect(await runJob(jobId, { aiProvider: provider })).toBe("queued");
     const { data: job } = await admin.from("automation_jobs").select("*").eq("id", jobId).single();
     expect(job).toMatchObject({ status: "queued", attempts: 1, locked_at: null });
-    expect(new Date(job!.next_run_at).getTime()).toBeGreaterThan(before + 50_000);
+    // First retry: 30–60 s (jittered), ±1 s for rounding and the run itself.
+    const delay = new Date(job!.next_run_at).getTime() - before;
+    expect(delay).toBeGreaterThan(29_000);
+    expect(delay).toBeLessThan(65_000);
     const { data: lead } = await admin
       .from("leads")
       .select("qualification")

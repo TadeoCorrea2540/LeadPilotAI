@@ -67,7 +67,7 @@ async function IntegrationsContent() {
         </p>
       ) : null}
       <JobPoller active={cards.some((c) => c.testRunning)} label="Testing the connection" />
-      <ul className="grid gap-4 lg:grid-cols-2" aria-label="Integrations">
+      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Integrations">
         {cards.map((card) => (
           <li key={card.provider} className="grid">
             <IntegrationCardView card={card} canTest={canTest} />

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { can, type Role } from "@/lib/auth/permissions";
+import type { Ctx } from "@/lib/auth/session";
 import type { Database } from "@/types/database.types";
 
 // .env.local is loaded by tests/integration/setup-env.ts.
@@ -70,6 +72,25 @@ export async function addMember(
     .from("workspace_members")
     .insert({ workspace_id: workspaceId, user_id: user.id, role });
   if (error) throw error;
+}
+
+/** The request context requireMember() would build for this person (RLS applies). */
+export function ctxFor(user: TestUser, workspaceId: string, role: Role, isDemo = false): Ctx {
+  return {
+    supabase: user.db,
+    user: { id: user.id, email: user.email, isAnonymous: false },
+    workspace: {
+      id: workspaceId,
+      name: "Test workspace",
+      slug: "test-workspace",
+      isDemo,
+      demoExpiresAt: null,
+      role,
+    },
+    role,
+    isDemo,
+    can: (p) => can(role, p),
+  };
 }
 
 /** Deletes every user created by this file, plus the workspaces they created. */

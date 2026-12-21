@@ -37,3 +37,25 @@ export async function enterDemo(page: Page): Promise<string> {
 }
 
 export const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
+
+/** Opens an app section from the sidebar, or from the menu on small screens. */
+export async function openSection(page: Page, name: string) {
+  if (isDesktop(page)) {
+    await page
+      .getByRole("navigation", { name: "Workspace" })
+      .getByRole("link", { name, exact: true })
+      .click();
+  } else {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("dialog").getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+}
+
+/** YYYY-MM-DD of the first weekday at least `days` ahead, so free slots exist. */
+export function weekdayAhead(days: number): string {
+  const day = new Date(Date.now() + days * 86_400_000);
+  while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}

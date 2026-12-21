@@ -35,7 +35,14 @@ export function codeFor(error: unknown): AiErrorCode {
   if (error instanceof Anthropic.PermissionDeniedError) return "auth";
   if (error instanceof Anthropic.BadRequestError) return "bad_request";
   if (error instanceof Anthropic.UnprocessableEntityError) return "bad_request";
-  if (error instanceof Anthropic.APIError && error.status === 529) return "overloaded";
+  if (error instanceof Anthropic.APIError) {
+    const status = error.status;
+    if (status === 529) return "overloaded";
+    // Any other 4xx (unknown model, request too large) fails the same way every
+    // time. 408 and 409 are the ones the SDK itself treats as worth retrying.
+    if (status && status >= 400 && status < 500 && status !== 408 && status !== 409)
+      return "bad_request";
+  }
   return "provider_error";
 }
 

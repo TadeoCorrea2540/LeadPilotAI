@@ -521,15 +521,16 @@ n8n node covers):
 - Demo data and simulated metrics are labeled; estimated costs labeled "est."; measured
   latencies come only from recorded runs.
 
-## 12. Testing strategy (summary — see TASKS.md for per-milestone criteria)
+## 12. Testing strategy (summary — requirement-to-test map in docs/testing.md)
 
 - **Vitest unit:** scoring, thresholds, schema validation, normalization, dedupe, permissions,
   approval state machine, availability/overlap, HMAC/replay, SSRF guard, redaction.
 - **Vitest integration:** against a local Supabase (Docker) or a dedicated test project:
   RLS cross-workspace denial, RPC transactions, webhook duplicate delivery, adapters with mocked HTTP.
-- **Playwright E2E:** the 12-step demo journey + negative cases, at 1440×900, 1920×1080,
-  768×1024, 390×844, light and dark.
-- CI (GitHub Actions): lint, typecheck, unit, build; integration/E2E jobs gated on Supabase availability.
+- **Playwright E2E:** the 12-step demo journey (light and dark), per-feature flows and negative
+  cases, at 1440×900, 1920×1080, 768×1024 and 390×844.
+- CI (GitHub Actions): formatting, lint, typecheck, unit and build, then integration and E2E
+  against a local Supabase started in the job.
 
 ## 13. Deployment topology
 
@@ -646,3 +647,5 @@ n8n node covers):
 | D98  | 2026-12-19 | Workflow G is a per-workspace `recovery.sweep` job queued by the existing cron only when there are unchecked failures; each failure is looked at once and a dead idempotent job gets one extra attempt 15 minutes later                                                                                                                                            | No empty runs every 10 minutes; one automatic second chance, never a loop; sends and bookings always go to a person                                                                                             |
 | D99  | 2026-12-19 | Members may insert only `lead.qualify`, `ai.email_draft` and `gmail.ingest` jobs directly (allow-list instead of a deny-list)                                                                                                                                                                                                                                      | Found in M18: the deny-list let an operator queue `calendar.create` or `crm.sync` with a hand-written payload                                                                                                   |
 | D100 | 2026-12-19 | Per-IP limits on the auth forms and the lead webhook (before signature work); AI runs limited for every workspace, not only demos; old receipts and rate windows pruned by the cleanup cron                                                                                                                                                                        | Bounds abuse and cost on public endpoints; receipts beyond the signature window protect nothing                                                                                                                 |
+| D101 | 2026-12-20 | Services are integration-tested with a person who belongs to two workspaces                                                                                                                                                                                                                                                                                        | RLS allows both, so only each service's own `workspace_id` filter keeps the active workspace separate; `rls.test.ts` can't catch a missing one                                                                  |
+| D102 | 2026-12-20 | Live AI adapters are tested with the real SDK over a fake `fetch`; any 4xx other than 408, 409 and 429 is permanent                                                                                                                                                                                                                                                | Real request bodies and parsing without a key or cost; an unknown model or an oversized request fails the same way every time                                                                                   |

@@ -4,6 +4,8 @@ const PORT = Number(process.env.E2E_PORT ?? 3100);
 export const E2E_CRON_SECRET = "e2e-only-cron-secret-0123456789abcdef";
 /** Test-only master secret for lead webhooks (never a real secret). */
 export const E2E_LEAD_WEBHOOK_SECRET = "e2e-only-lead-webhook-secret-0123456789abcdef";
+/** Test-only secret for the n8n callback, so the endpoint is on and refuses strangers. */
+export const E2E_N8N_TO_APP_SECRET = "e2e-only-n8n-to-app-secret-0123456789abcdef";
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 
 /**
@@ -49,6 +51,7 @@ export default defineConfig({
           // Test-only value for the cleanup cron endpoint (never a real secret).
           CRON_SECRET: E2E_CRON_SECRET,
           LEAD_WEBHOOK_SECRET: E2E_LEAD_WEBHOOK_SECRET,
+          N8N_TO_APP_SECRET: E2E_N8N_TO_APP_SECRET,
         },
         timeout: 120_000,
       },

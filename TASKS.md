@@ -260,10 +260,17 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Not verified live:** the cron → n8n hand-off for G ran only against the app worker locally (no `CRON_SECRET`/n8n running); the sweep itself is covered by integration tests.
 - **Accept:** ✔ Transient vs permanent classification (32 unit cases). ✔ Non-idempotent actions never auto-retry: `email.send`, `calendar.create` and `integration.test` are refused by the worker policy (unit), by `retry_job` and by the recovery pass (integration), and the queue offers no Retry for them (E2E).
 
-### M19. Test suite completion
+### M19. Test suite completion ✅ (2026-12-20)
 
-- [ ] Integration tests list from spec §26; E2E 12-step journey + negative scenarios, 4 viewports
-- **Accept:** all critical tests green in CI (integration/E2E where Supabase is available).
+- [x] Spec §26 mapped to tests, requirement by requirement, in `docs/testing.md`
+- [x] Live Anthropic adapters (structured output and agent stream) against a fake HTTP layer: request shape, refusal/cut-off/invalid answers, every error status, SDK retry, tool calls, disconnect
+- [x] Services as the app calls them, with a person who belongs to two workspaces (RLS alone doesn't separate those): reads and writes stay in the active one, roles, duplicate leads (also concurrent), approval, availability (D101)
+- [x] E2E: the 12-step journey in one visit, light and dark; negative scenarios: signed-out pages and APIs, another workspace's records and a forged workspace cookie, sending without approval from the page and through the database API, two tabs booking the same time
+- [x] `npm run test:coverage`
+- [x] Found and fixed on the way: Claude API 404/413 were retried as if transient; the AI limit message told live workspaces they were a demo with 30 runs; Workflows page overflowed 3 px at 390 px; an M18 leftover test failed about two times in three (it expected more than 50 s from a 30–60 s jittered delay)
+- **Result:** 622 unit ✔ · 234 integration ✔ (4 runs in a row) · 180 E2E ✔ (new specs and recovery repeated 3×) · build ✔ · line coverage of `lib` + `services` by unit and integration 74 % → 85 %. Removing the workspace filter from each of 8 services makes the new tests fail.
+- **Not covered:** behavior against the real Claude, HubSpot and Google APIs; invalid AI output in the browser (the demo never calls a live model; covered at adapter and job level).
+- **Accept:** critical tests green locally; CI runs unit, integration and E2E on every push.
 
 ---
 

@@ -2,6 +2,7 @@ import "server-only";
 import type { Ctx } from "@/lib/auth/session";
 import { AppError, toAppError } from "@/lib/db/errors";
 import { overrideSchema } from "@/lib/validation/lead";
+import { aiRunLimitError } from "@/services/ai/limits";
 import { recordAudit } from "@/services/audit/audit";
 
 export type QualificationRequest = { jobId: string; reused: boolean };
@@ -67,13 +68,7 @@ export async function requestQualification(
   }
   if (error) {
     const appError = toAppError(error);
-    if (appError.kind === "rate_limited") {
-      throw new AppError(
-        "rate_limited",
-        "This demo workspace reached its limit of 30 AI runs per hour. Try again later.",
-        error,
-      );
-    }
+    if (appError.kind === "rate_limited") throw aiRunLimitError(ctx, error);
     throw appError;
   }
   return { jobId: data.id, reused: false };

@@ -70,7 +70,7 @@ async function WorkflowsOverview() {
 
       <CategoryLegend className="mb-4" />
 
-      <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {items.map((item) => (
           <WorkflowCard key={item.workflow.key} item={item} />
         ))}
@@ -87,7 +87,7 @@ function WorkflowCard({ item }: { item: WorkflowOverviewItem }) {
     <li>
       <Link
         href={`/app/workflows/${workflow.key}`}
-        className="grid h-full gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-border-strong"
+        className="grid h-full grid-cols-1 gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-border-strong"
         data-workflow={workflow.key}
       >
         <div className="flex items-start justify-between gap-3">

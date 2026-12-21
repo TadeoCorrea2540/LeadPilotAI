@@ -35,9 +35,11 @@ to the signed lead webhook. Setup, import steps and the HTTP contract: [n8n/READ
 
 ```bash
 npm run check             # lint + typecheck + unit tests
-npm run test:integration  # RLS and RPC tests against the local database
+npm run test:integration  # database, services and jobs against the local database
 npm run test:e2e          # Playwright at 4 viewports (run `npm run build` first)
 ```
+
+What each suite covers, and what it doesn't: [docs/testing.md](docs/testing.md).
 
 ## Security notes
 

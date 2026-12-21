@@ -7,6 +7,7 @@ import { isTone, type Tone } from "@/lib/email/tones";
 import { serverEnv } from "@/lib/env/server";
 import { hasBlockingFlags, validateDraft, type DraftFlag } from "@/lib/email/validate";
 import type { Json } from "@/types/database.types";
+import { aiRunLimitError } from "@/services/ai/limits";
 import { recordAudit } from "@/services/audit/audit";
 import { loadDraftContext } from "./context";
 
@@ -395,12 +396,7 @@ export async function requestDraft(
   }
   if (insErr) {
     const e = toAppError(insErr);
-    if (e.kind === "rate_limited")
-      throw new AppError(
-        "rate_limited",
-        "This demo workspace reached its limit of 30 AI runs per hour. Try again later.",
-        insErr,
-      );
+    if (e.kind === "rate_limited") throw aiRunLimitError(ctx, insErr);
     throw e;
   }
   await recordAudit(ctx, {
