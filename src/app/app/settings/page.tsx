@@ -16,8 +16,13 @@ import { getProfile } from "@/services/workspace/profile";
 import { listMembers } from "@/services/workspace/workspaces";
 import { LeadWebhookDetails } from "@/features/settings/lead-webhook";
 import { getLeadWebhookInfo } from "@/services/ingestion/webhook-settings";
+import { CreateLeadForm, LeadFormSettings } from "@/features/settings/lead-form-settings";
+import { getLeadForm, leadFormsConfigured } from "@/services/lead-forms/settings";
 import {
+  createLeadFormAction,
   renameWorkspaceAction,
+  rotateLeadFormKeyAction,
+  updateLeadFormAction,
   revealLeadWebhookKeyAction,
   updateEmailSettingsAction,
   updateProfileAction,
@@ -38,11 +43,13 @@ export default function SettingsPage() {
 
 async function SettingsContent() {
   const ctx = await requireMember("viewer");
-  const [profile, members, email] = await Promise.all([
+  const [profile, members, email, leadForm] = await Promise.all([
     getProfile(ctx),
     listMembers(ctx),
     getEmailSettings(ctx),
+    getLeadForm(ctx),
   ]);
+  const canManage = ctx.can("workspace.manage");
   const webhook = getLeadWebhookInfo(ctx);
   return (
     <div className="grid max-w-3xl gap-6">
@@ -102,6 +109,37 @@ async function SettingsContent() {
             defaultTone={email.defaultTone}
             canEdit={ctx.can("workspace.manage")}
           />
+        </CardContent>
+      </Card>
+
+      <Card data-testid="lead-form-card">
+        <CardHeader>
+          <CardTitle>
+            <h2>Website form</h2>
+          </CardTitle>
+          <CardDescription>
+            A contact form for your site, with nothing to code: paste the embed code or share the
+            link. Each message becomes a lead, checked for duplicates and qualified automatically.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!leadFormsConfigured() ? (
+            <p className="text-sm text-muted-foreground">
+              Not configured on this deployment. Set{" "}
+              <code className="font-mono text-xs">LEAD_WEBHOOK_SECRET</code> on the server to turn
+              website forms on.
+            </p>
+          ) : leadForm ? (
+            <LeadFormSettings
+              key={leadForm.publicKey}
+              form={leadForm}
+              canManage={canManage}
+              update={updateLeadFormAction}
+              rotate={rotateLeadFormKeyAction}
+            />
+          ) : (
+            <CreateLeadForm canManage={canManage} create={createLeadFormAction} />
+          )}
         </CardContent>
       </Card>
 

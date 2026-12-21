@@ -14,6 +14,8 @@ import { updateDisplayName } from "@/services/workspace/profile";
 import { renameWorkspace } from "@/services/workspace/workspaces";
 import { updateEmailSettings } from "@/services/email/drafts";
 import { revealLeadWebhookKey } from "@/services/ingestion/webhook-settings";
+import { leadFormSettingsInput, leadFormSettingsSchema } from "@/lib/validation/lead-form";
+import { createLeadForm, rotateLeadFormKey, updateLeadForm } from "@/services/lead-forms/settings";
 
 export async function updateProfileAction(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = displayNameSchema.safeParse(Object.fromEntries(formData));
@@ -74,4 +76,50 @@ export async function revealLeadWebhookKeyAction(): Promise<
   } catch (error) {
     return { status: "error", message: userMessage(error) };
   }
+}
+
+type SimpleResult = { status: "success"; message: string } | { status: "error"; message: string };
+
+export async function createLeadFormAction(): Promise<SimpleResult> {
+  try {
+    await createLeadForm(await requireMember("workspace.manage"));
+  } catch (error) {
+    return { status: "error", message: userMessage(error) };
+  }
+  refresh();
+  return { status: "success", message: "Website form created." };
+}
+
+export async function updateLeadFormAction(_: FormState, formData: FormData): Promise<FormState> {
+  const input = leadFormSettingsInput(formData);
+  const values = {
+    title: input.title,
+    intro: input.intro,
+    buttonLabel: input.buttonLabel,
+    successMessage: input.successMessage,
+  };
+  const parsed = leadFormSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+  try {
+    await updateLeadForm(await requireMember("workspace.manage"), parsed.data);
+  } catch (error) {
+    return { status: "error", message: userMessage(error), values };
+  }
+  refresh();
+  return { status: "success", message: "Website form saved.", values };
+}
+
+export async function rotateLeadFormKeyAction(): Promise<SimpleResult> {
+  try {
+    await rotateLeadFormKey(await requireMember("workspace.manage"));
+  } catch (error) {
+    return { status: "error", message: userMessage(error) };
+  }
+  refresh();
+  return {
+    status: "success",
+    message: "New address created. Paste the new code on your site.",
+  };
 }

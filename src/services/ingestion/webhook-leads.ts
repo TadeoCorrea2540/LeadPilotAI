@@ -122,13 +122,44 @@ export async function ingestWebhookLead(
   const headerCorrelation = req.headers.get(SIGNATURE_HEADERS.correlationId);
   const correlationId =
     headerCorrelation && UUID.test(headerCorrelation) ? headerCorrelation : randomUUID();
+
+  return runLeadIngestion(db, {
+    workspaceId,
+    rawBody: req.rawBody,
+    idempotencyKey: check.idempotencyKey,
+    signedAt: check.timestamp,
+    correlationId,
+    channel: "signed_webhook",
+  });
+}
+
+/**
+ * The part of workflow A after the sender is trusted: the receipt (so a
+ * repeat gets the first answer), then a `lead_ingestion` execution whose
+ * steps validate, look for duplicates and create the lead with its
+ * qualification job in one RPC. Shared by the signed webhook and the hosted
+ * form (services/lead-forms/submit.ts). `rawBody` is the webhook's JSON.
+ */
+export async function runLeadIngestion(
+  db: DbClient,
+  req: {
+    workspaceId: string;
+    rawBody: string;
+    idempotencyKey: string;
+    /** Unix seconds: when the sender signed (webhook) or the page was served (form). */
+    signedAt: number;
+    correlationId: string;
+    channel: "signed_webhook" | "hosted_form";
+  },
+): Promise<IngestResponse> {
+  const { workspaceId, correlationId } = req;
   const requestHash = sha256Hex(req.rawBody);
 
   const claim = await claimReceipt(db, {
     source: "lead_webhook",
     workspaceId,
-    idempotencyKey: check.idempotencyKey,
-    signedAt: check.timestamp,
+    idempotencyKey: req.idempotencyKey,
+    signedAt: req.signedAt,
     requestHash,
   });
   if (claim.kind === "replay") return { ...claim.response, replayed: true, correlationId };
@@ -147,7 +178,8 @@ export async function ingestWebhookLead(
 
   try {
     await exec.step("receive", "trigger", (detail) => {
-      detail.signature = "valid";
+      if (req.channel === "signed_webhook") detail.signature = "valid";
+      else detail.channel = req.channel;
       detail.bytes = req.rawBody.length;
     });
 

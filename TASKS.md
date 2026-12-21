@@ -298,6 +298,17 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Result:** compressed JavaScript per page: public pages 257 → 219 KB, app pages about 26 KB less; on the dashboard, the part the page waits for went from 360 to 247 KB. Lighthouse on a local production build (median of 3): performance, accessibility and best practices 100 on the home and sign-in pages (mobile and desktop); dashboard 100 mobile, 99 desktop. 632 unit ✔ · 234 integration ✔ · 244 E2E ✔ · build ✔.
 - **Not done:** nothing is deployed. Hosted steps are written from the providers' docs, not run; the scheduled request (Supabase Cron with the secret in Vault) was run against the local database. Local Lighthouse numbers say nothing about real network or database distance.
 
+### M21b. Website form ✅ (2026-12-21)
+
+Added after M21 so a user can connect a site without code: Settings → Website form.
+
+- [x] `lead_forms` (one per workspace): admins create it and edit title, intro, fields, button, message after sending and theme; the public key is server-generated and can be replaced; members read; no delete (column grants, RLS, integration-tested)
+- [x] Public page `/forms/{key}` (`?embed=1` for the frame), embed code (iframe + `/embed/lead-form.js`, which sizes the frame) and a share link; light and dark; "Demo" note on demo workspaces (D110, D112)
+- [x] Submissions go through workflow A (`runLeadIngestion`): dedup, company, qualification job, then n8n when `ORCHESTRATOR_DRIVER=n8n`. Spam: page token, 2-second minimum, honeypot, per-IP and per-workspace limits; the answer never says whether the email was known (D111)
+- [x] Found on the way: n8n workflow A dropped the form's `urgency` (fixed in e54ae1d)
+- **Result:** 640 unit ✔ · 243 integration ✔ · 264 E2E ✔ (20 new: set-up, visitor, new address, embed on another origin with frame sizing, headers, axe light/dark) · build ✔. Checked by hand in the browser with a local n8n: a form pasted on another site created a lead and n8n ran its qualification.
+- **Not covered:** the form needs JavaScript (Cache Components stream it; a `<noscript>` note says so). No CAPTCHA: if spam gets past the token, honeypot and limits, add one. The embed code uses `NEXT_PUBLIC_SITE_URL`, so it is right only once that is set to the public address.
+
 ### M22. Portfolio materials
 
 - [ ] Screenshots, architecture + workflow diagrams, public README, 90-second demo script, Upwork case study (self-initiated, no invented outcomes)

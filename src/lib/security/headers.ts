@@ -9,7 +9,14 @@
  * hijacking. Injected markup is prevented at the source: React escapes all
  * text and no user content is rendered as HTML.
  */
-export function contentSecurityPolicy({ dev, https }: { dev: boolean; https: boolean }): string {
+type HeaderOptions = {
+  dev: boolean;
+  https: boolean;
+  /** The hosted lead form (/forms/…) is made to be framed by any site; nothing else is. */
+  frameable?: boolean;
+};
+
+export function contentSecurityPolicy({ dev, https, frameable = false }: HeaderOptions): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // React needs eval in development only, to rebuild server error stacks.
@@ -24,7 +31,7 @@ export function contentSecurityPolicy({ dev, https }: { dev: boolean; https: boo
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
     "frame-src": ["'none'"],
-    "frame-ancestors": ["'none'"],
+    "frame-ancestors": [frameable ? "*" : "'none'"],
     ...(https ? { "upgrade-insecure-requests": [] } : {}),
   };
   return Object.entries(directives)
@@ -32,11 +39,12 @@ export function contentSecurityPolicy({ dev, https }: { dev: boolean; https: boo
     .join("; ");
 }
 
-export function securityHeaders(options: { dev: boolean; https: boolean }) {
+export function securityHeaders(options: HeaderOptions) {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy(options) },
     { key: "X-Content-Type-Options", value: "nosniff" },
-    { key: "X-Frame-Options", value: "DENY" }, // browsers without frame-ancestors
+    // Browsers without frame-ancestors. Framable pages leave it out: it has no "anyone" value.
+    ...(options.frameable ? [] : [{ key: "X-Frame-Options", value: "DENY" }]),
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     {
       key: "Permissions-Policy",

@@ -85,6 +85,15 @@ Workflow import and the signed contract: [`n8n/README.md`](../n8n/README.md). Co
 `GET /healthz` on the n8n instance (the origin of `N8N_WEBHOOK_BASE_URL`), which answers 200 when
 n8n's server is reachable.
 
+## Website form
+
+Needs `LEAD_WEBHOOK_SECRET` (it checks the page tokens) and `NEXT_PUBLIC_SITE_URL` set to the
+public address, which the link and the embed code use. An admin creates the form in Settings →
+Website form and pastes the embed code into their site; the link works on its own too. Messages go
+through the same ingestion as the lead webhook, so with `ORCHESTRATOR_DRIVER=n8n` n8n qualifies them
+like any other lead. Nothing to set up in n8n: workflow A is only for senders that sign requests
+themselves.
+
 ## What is never shown
 
 Settings are named but their values are never returned to the browser, logged, or stored in the

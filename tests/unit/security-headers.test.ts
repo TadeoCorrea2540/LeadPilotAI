@@ -40,4 +40,15 @@ describe("security headers", () => {
     expect(directive(production, "upgrade-insecure-requests")).toEqual([]);
     expect(contentSecurityPolicy({ dev: false, https: false })).not.toContain("upgrade-insecure");
   });
+
+  it("lets other sites frame the hosted lead form, and nothing else", () => {
+    const form = contentSecurityPolicy({ dev: false, https: true, frameable: true });
+    expect(directive(form, "frame-ancestors")).toEqual(["*"]);
+    expect(directive(form, "connect-src")).toEqual(["'self'"]);
+    expect(directive(form, "form-action")).toEqual(["'self'"]);
+    const keys = (frameable: boolean) =>
+      securityHeaders({ dev: false, https: true, frameable }).map((h) => h.key);
+    expect(keys(false)).toContain("X-Frame-Options");
+    expect(keys(true)).not.toContain("X-Frame-Options");
+  });
 });

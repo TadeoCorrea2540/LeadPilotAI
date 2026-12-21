@@ -101,6 +101,26 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 
+  test(`website form passes axe (${theme})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await useTheme(page, theme);
+    const workspace = await start(page);
+    const { data: form } = await localAdmin()!
+      .from("lead_forms")
+      .insert({ workspace_id: workspace, theme, fields: ["job_title", "company_name", "message"] })
+      .select("public_key")
+      .single();
+    await checkPage(page, "/app/settings");
+    await page.getByRole("button", { name: "New address" }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await expectNoViolations(page, "new address dialog");
+    await page.keyboard.press("Escape");
+    // The form's own theme, whatever the visitor's app theme.
+    await checkPage(page, `/forms/${form!.public_key}`);
+    await checkPage(page, `/forms/${form!.public_key}?embed=1`);
+    await checkPage(page, "/forms/00000000000000000000000000000000");
+  });
+
   test(`dialogs and menus pass axe (${theme})`, async ({ page }) => {
     test.setTimeout(90_000);
     await useTheme(page, theme);

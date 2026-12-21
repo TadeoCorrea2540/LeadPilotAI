@@ -1022,6 +1022,60 @@ export type Database = {
           },
         ];
       };
+      lead_forms: {
+        Row: {
+          button_label: string;
+          created_at: string;
+          enabled: boolean;
+          fields: string[];
+          id: string;
+          intro: string;
+          public_key: string;
+          success_message: string;
+          theme: string;
+          title: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          button_label?: string;
+          created_at?: string;
+          enabled?: boolean;
+          fields?: string[];
+          id?: string;
+          intro?: string;
+          public_key?: string;
+          success_message?: string;
+          theme?: string;
+          title?: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          button_label?: string;
+          created_at?: string;
+          enabled?: boolean;
+          fields?: string[];
+          id?: string;
+          intro?: string;
+          public_key?: string;
+          success_message?: string;
+          theme?: string;
+          title?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lead_forms_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: true;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       lead_notes: {
         Row: {
           archived_at: string | null;
@@ -1893,6 +1947,19 @@ export type Database = {
         };
       };
       flag_lead_for_review: { Args: { p_lead_id: string }; Returns: undefined };
+      get_public_lead_form: {
+        Args: { p_key: string };
+        Returns: {
+          button_label: string;
+          fields: string[];
+          intro: string;
+          is_demo: boolean;
+          success_message: string;
+          theme: string;
+          title: string;
+          workspace_name: string;
+        }[];
+      };
       hit_rate_limit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
@@ -2294,6 +2361,7 @@ export type Database = {
         };
       };
       retry_job: { Args: { p_job_id: string }; Returns: Json };
+      rotate_lead_form_key: { Args: { p_workspace_id: string }; Returns: string };
       save_generated_draft: {
         Args: {
           p_actor_id?: string;

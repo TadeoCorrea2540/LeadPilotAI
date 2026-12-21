@@ -6,14 +6,14 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   async headers() {
+    const options = {
+      dev: process.env.NODE_ENV === "development",
+      https: process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://") ?? false,
+    };
     return [
-      {
-        source: "/:path*",
-        headers: securityHeaders({
-          dev: process.env.NODE_ENV === "development",
-          https: process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://") ?? false,
-        }),
-      },
+      // Everything but the hosted lead form, which other sites frame.
+      { source: "/:path((?!forms/).*)", headers: securityHeaders(options) },
+      { source: "/forms/:path+", headers: securityHeaders({ ...options, frameable: true }) },
     ];
   },
   turbopack: {
