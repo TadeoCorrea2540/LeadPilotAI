@@ -91,6 +91,8 @@ const lead = {
   website: pick(input.website),
   message: pick(input.message),
   budget: pick(input.budget),
+  // Any other value is left out: LeadPilot would refuse the whole lead.
+  urgency: ['low', 'medium', 'high'].find((u) => u === String(input.urgency).toLowerCase()),
 };
 const body = JSON.stringify(lead);
 const key = String($env.LEADPILOT_LEAD_WEBHOOK_KEY || '');

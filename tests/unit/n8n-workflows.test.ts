@@ -262,6 +262,19 @@ describe("n8n Code nodes and the app agree on signatures", () => {
     });
     expect(verifySignedRequest(headers, String(out.body), key).ok).toBe(true);
     expect(out.idempotencyKey).toBe("form:form-42");
+    // Urgency reaches the app when it is one of its values; anything else is left out.
+    for (const [sent, expected] of [
+      ["High", "high"],
+      ["right now", undefined],
+      [undefined, undefined],
+    ]) {
+      const signed = runCode(
+        sign,
+        { body: { id: "u", name: "Ada", urgency: sent } },
+        { LEADPILOT_LEAD_WEBHOOK_KEY: key },
+      );
+      expect(JSON.parse(String(signed.body)).urgency).toBe(expected);
+    }
     // Without an id, the key comes from the n8n execution and still meets the app's rules
     // (found live: a bare "n8n:12" was too short).
     const noId = runCode(
