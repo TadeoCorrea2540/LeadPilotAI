@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { importCsvAction, previewCsvAction } from "@/app/app/leads/import/actions";
-import { CSV_MAX_BYTES, CSV_MAX_ROWS, FIELD_LABELS } from "@/lib/leads/csv";
+import { CSV_MAX_BYTES, CSV_MAX_ROWS, FIELD_LABELS } from "@/lib/leads/csv-fields";
 import { CSV_ROW_STATUS, CSV_TEMPLATE } from "./import-labels";
 
 type Preview = Extract<Awaited<ReturnType<typeof previewCsvAction>>, { ok: true }>["preview"];

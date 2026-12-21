@@ -12,7 +12,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldError, FormMessage, SubmitButton } from "@/features/auth/form-parts";
 import { TONES, TONE_META, isTone, type Tone } from "@/lib/email/tones";
-import { initialFormState, type FormState } from "@/lib/validation/auth";
+import { initialFormState, type FormState } from "@/lib/validation/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 

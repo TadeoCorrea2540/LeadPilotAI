@@ -1,4 +1,5 @@
 import type { SplitPart } from "@/lib/analytics/metrics";
+import { ScrollBox } from "@/components/ui/scroll-box";
 import { cn } from "@/lib/utils";
 import { count, share } from "./format";
 
@@ -98,7 +99,7 @@ export function DataTable({
   rows: (string | number)[][];
 }) {
   return (
-    <div className="overflow-x-auto">
+    <ScrollBox label={`${caption}, scrolls sideways`}>
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -128,6 +129,6 @@ export function DataTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }

@@ -1,21 +1,5 @@
 import { leadInputSchema, URGENCIES } from "@/lib/validation/lead";
-
-/** Upload limits: a CSV import is for a list, not a database migration. */
-export const CSV_MAX_BYTES = 512 * 1024;
-export const CSV_MAX_ROWS = 500;
-
-export type LeadField =
-  | "fullName"
-  | "firstName"
-  | "lastName"
-  | "email"
-  | "companyName"
-  | "website"
-  | "jobTitle"
-  | "phone"
-  | "message"
-  | "budget"
-  | "urgency";
+import { CSV_MAX_BYTES, CSV_MAX_ROWS, type LeadField } from "./csv-fields";
 
 /** Accepted header names (compared lowercased, without spaces, dashes or underscores). */
 const ALIASES: Record<LeadField, string[]> = {
@@ -34,20 +18,7 @@ const ALIASES: Record<LeadField, string[]> = {
 
 const keyOf = (header: string) => header.toLowerCase().replace(/[\s_\-.]/g, "");
 
-export const FIELD_LABELS: Record<LeadField, string> = {
-  fullName: "Name",
-  firstName: "First name",
-  lastName: "Last name",
-  email: "Email",
-  companyName: "Company",
-  website: "Website",
-  jobTitle: "Job title",
-  phone: "Phone",
-  message: "Message",
-  budget: "Budget",
-  urgency: "Urgency",
-};
-
+/** Upload limits: a CSV import is for a list, not a database migration. */
 /**
  * RFC 4180 parser: quoted fields with "" escapes, separators and newlines
  * inside quotes, CRLF or LF. The delimiter (comma, semicolon or tab) is taken

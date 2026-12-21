@@ -266,6 +266,22 @@ test("unknown pages keep their surroundings", async ({ page }) => {
   await expect(page).toHaveURL(/\/app$/);
 });
 
+test("a table that doesn't fit can be scrolled with the keyboard", async ({ page }) => {
+  await start(page);
+  await page.goto("/app/agent");
+  const table = page.locator("[data-slot=table-container]");
+  await expect(table).toHaveCount(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(table).not.toHaveAttribute("tabindex");
+  // 320 px is the width WCAG 1.4.10 asks for.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(table).toHaveAttribute("tabindex", "0");
+  await expectNoViolations(page, "/app/agent at 320 px");
+  await table.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => table.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+});
+
 test("the workflow diagram fits its box without jumping", async ({ page }) => {
   await start(page);
   // Before any script runs, the server's HTML already reserves the final height.

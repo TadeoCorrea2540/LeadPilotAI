@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { ArrowRight } from "lucide-react";
 import { startDemoAction } from "@/app/(auth)/demo/actions";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 import { FormMessage, SubmitButton } from "@/features/auth/form-parts";
 
 export function StartDemoForm() {

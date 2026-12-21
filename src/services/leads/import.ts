@@ -1,7 +1,8 @@
 import "server-only";
 import type { Ctx } from "@/lib/auth/session";
 import { AppError, toAppError } from "@/lib/db/errors";
-import { parseLeadsCsv, type CsvRow, type LeadField } from "@/lib/leads/csv";
+import { parseLeadsCsv, type CsvRow } from "@/lib/leads/csv";
+import type { LeadField } from "@/lib/leads/csv-fields";
 
 export type PreviewRow = Omit<CsvRow, "lead" | "status"> & {
   status: CsvRow["status"] | "existing";

@@ -11,8 +11,8 @@ import {
   resetPasswordSchema,
   signInSchema,
   signUpSchema,
-  type FormState,
 } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import { logger } from "@/lib/logger";
 import { serverEnv } from "@/lib/env/server";
 import { clientIpFromHeaders } from "@/lib/security/client-ip";

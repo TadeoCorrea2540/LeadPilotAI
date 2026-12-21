@@ -2,16 +2,17 @@
 
 import * as React from "react";
 import { cn } from "cn";
+import { ScrollBox } from "./scroll-box";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <ScrollBox data-slot="table-container">
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
-    </div>
+    </ScrollBox>
   );
 }
 

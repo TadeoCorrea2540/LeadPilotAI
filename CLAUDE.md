@@ -110,7 +110,10 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 - Geist Sans/Mono; `tabular-nums` for numbers; dashboard headings ≤ 24px; radius 6–8px;
   1px borders; shadows sparingly; no emoji icons (Lucide only).
 - Every data view has loading skeleton, empty state, and error state. Every visible control works.
-- Server Components by default; `"use client"` only for interactive islands.
+- Server Components by default; `"use client"` only for interactive islands. Client modules never import
+  Zod or its schemas (types and constants go in a separate file, e.g. `validation/form-state.ts`).
+- The CSP (`lib/security/headers.ts`) allows this origin only: a new external script, image or browser
+  request needs a deliberate change there. Wide tables scroll inside `ScrollBox` (in `ui/table`).
 - App shell (`src/app/app/layout.tsx`): static frame + Suspense islands using `loadShell()`;
   nav items live in `features/shell/nav.ts` (unit test checks every href has a page).
   Unbuilt sections use `SectionPlaceholder` with their milestone — never fake data.

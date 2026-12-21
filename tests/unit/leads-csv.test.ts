@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CSV_MAX_ROWS, parseCsv, parseLeadsCsv } from "@/lib/leads/csv";
+import { parseCsv, parseLeadsCsv } from "@/lib/leads/csv";
+import { CSV_MAX_ROWS } from "@/lib/leads/csv-fields";
 
 describe("parseCsv", () => {
   it("handles quotes, escaped quotes, embedded separators and newlines, CRLF and a BOM", () => {

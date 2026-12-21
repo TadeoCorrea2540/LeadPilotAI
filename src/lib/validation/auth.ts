@@ -1,5 +1,6 @@
 import { TONES } from "@/lib/email/tones";
 import { z } from "zod";
+import type { FormState } from "./form-state";
 
 /** Mirrors supabase/config.jsonc: minimum_password_length 8, letters_digits. */
 export const passwordSchema = z
@@ -39,15 +40,6 @@ export const emailSettingsSchema = z.object({
   offering: z.string().trim().max(1000, "Use at most 1,000 characters."),
   defaultTone: z.enum(TONES, "Choose a tone."),
 });
-
-export type FormState = {
-  status: "idle" | "error" | "success";
-  message?: string;
-  fieldErrors?: Partial<Record<string, string[]>>;
-  values?: Record<string, string>;
-};
-
-export const initialFormState: FormState = { status: "idle" };
 
 export function fieldErrorsOf(error: z.ZodError): FormState["fieldErrors"] {
   return z.flattenError(error).fieldErrors as FormState["fieldErrors"];

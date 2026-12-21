@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { setActiveWorkspaceCookie } from "@/lib/auth/session";
 import { createWorkspace } from "@/services/workspace/workspaces";
-import { fieldErrorsOf, workspaceNameSchema, type FormState } from "@/lib/validation/auth";
+import { fieldErrorsOf, workspaceNameSchema } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import { userMessage } from "@/lib/db/errors";
 
 export async function createWorkspaceAction(_: FormState, formData: FormData): Promise<FormState> {

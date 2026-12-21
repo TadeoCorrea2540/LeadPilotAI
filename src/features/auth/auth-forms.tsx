@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { initialFormState, type FormState } from "@/lib/validation/auth";
+import { initialFormState, type FormState } from "@/lib/validation/form-state";
 import { Field, FormMessage, SubmitButton } from "./form-parts";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;

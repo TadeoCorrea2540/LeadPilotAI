@@ -8,8 +8,8 @@ import {
   emailSettingsSchema,
   fieldErrorsOf,
   workspaceNameSchema,
-  type FormState,
 } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import { updateDisplayName } from "@/services/workspace/profile";
 import { renameWorkspace } from "@/services/workspace/workspaces";
 import { updateEmailSettings } from "@/services/email/drafts";

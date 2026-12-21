@@ -15,7 +15,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldError, FormMessage, SubmitButton } from "@/features/auth/form-parts";
-import type { FormState } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 
 export function OverrideDialog({
   action,

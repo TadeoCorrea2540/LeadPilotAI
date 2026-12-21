@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { FieldError, FormMessage, SubmitButton } from "@/features/auth/form-parts";
-import type { FormState } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 
 export function NoteForm({
   action,

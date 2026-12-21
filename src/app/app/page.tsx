@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable, HorizontalBars, SplitBar } from "@/features/dashboard/bars";
 import { ChartCard } from "@/features/dashboard/chart-card";
-import { AcquisitionChart, QUALIFYING_SCORE, ScoreChart } from "@/features/dashboard/charts";
+import { AcquisitionChart, ScoreChart } from "@/features/dashboard/lazy-charts";
+import { WARM_THRESHOLD } from "@/lib/scoring";
 import { share } from "@/features/dashboard/format";
 import { KpiTile } from "@/features/dashboard/kpi-tile";
 import {
@@ -254,11 +255,11 @@ async function Analytics({ ctx, period }: { ctx: Ctx; period: Period }) {
               >
                 <li className="flex items-center gap-1.5">
                   <span className="size-2.5 rounded-xs bg-chart-1" aria-hidden />
-                  {QUALIFYING_SCORE}–100 · Warm or Hot
+                  {WARM_THRESHOLD}–100 · Warm or Hot
                 </li>
                 <li className="flex items-center gap-1.5">
                   <span className="size-2.5 rounded-xs bg-chart-axis" aria-hidden />
-                  Below {QUALIFYING_SCORE} · Cold
+                  Below {WARM_THRESHOLD} · Cold
                 </li>
               </ul>
             ) : null

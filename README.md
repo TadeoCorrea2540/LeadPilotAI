@@ -41,9 +41,15 @@ npm run test:e2e          # Playwright at 4 viewports (run `npm run build` first
 
 What each suite covers, and what it doesn't: [docs/testing.md](docs/testing.md).
 
+## Deployment
+
+Vercel and Supabase, with n8n optional on its own host. Steps, costs to know about and a checklist:
+[docs/deployment.md](docs/deployment.md). Nothing is deployed yet.
+
 ## Security notes
 
 - Row Level Security on every table; tenant isolation is covered by integration tests for each table.
+- A Content Security Policy limits the browser to this app's own origin.
 - Secrets live only in server environment variables, never in the database or browser bundles.
 - Emails and calendar events are never sent without an explicit in-app approval.
 - Inbound webhooks and n8n callbacks are HMAC-signed, time-limited and idempotent; a repeated

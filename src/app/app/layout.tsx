@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { LogoMark, Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toaster } from "@/components/ui/sonner";
 import { AccountMenu } from "@/features/shell/account-menu";
 import { Breadcrumbs } from "@/features/shell/breadcrumbs";
 import { CommandPalette } from "@/features/shell/command-palette";
@@ -75,6 +76,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           </main>
         </div>
       </div>
+      <Toaster position="bottom-right" />
     </ShellProvider>
   );
 }

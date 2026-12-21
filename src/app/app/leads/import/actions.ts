@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { refresh } from "next/cache";
 import { requireMember } from "@/lib/auth/session";
 import { userMessage } from "@/lib/db/errors";
-import { CSV_MAX_BYTES } from "@/lib/leads/csv";
+import { CSV_MAX_BYTES } from "@/lib/leads/csv-fields";
 import { requestInboxCheck } from "@/services/ingestion/gmail";
 import { dispatchJob } from "@/services/jobs/dispatch";
 import { importCsv, previewCsvImport } from "@/services/leads/import";

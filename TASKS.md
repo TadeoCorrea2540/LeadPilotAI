@@ -287,10 +287,16 @@ breakdown → draft → approve → simulated send → execution history), then 
 - **Result:** 627 unit ✔ · 234 integration ✔ · 228 E2E ✔ (48 new, repeated 3×) · build ✔ · axe without findings on every captured page and dialog; no horizontal overflow.
 - **Not covered:** a real screen reader and browsers other than Chromium; axe finds only part of the accessibility problems, so this is not a WCAG conformance claim.
 
-### M21. Performance & deployment prep
+### M21. Performance & deployment prep ✅ (2026-12-20)
 
-- [ ] Bundle review, RSC boundaries, image optimization; CSP headers
-- [ ] docs/deployment.md (Vercel, Supabase, n8n hosting, env, migrations, seed, checklist)
+- [x] Bundle review with `next analyze`, per page and per package. Zod no longer reaches the browser (it came in with a form's initial state and three CSV constants; a unit test keeps it out), Recharts has its own chunk, the toast layer loads only inside the app, the unused tooltip provider and browser Supabase client are gone (D108)
+- [x] RSC boundaries reviewed: no client module imports server code (test-enforced); the workflow diagram stays in the first load because it is the page's content
+- [x] Images: the app ships none beyond icons (52 KB in `public/`), so there is nothing to optimize; fonts are self-hosted by `next/font`
+- [x] CSP and security headers on every response, tested in the browser (D107); `robots.txt`
+- [x] `docs/deployment.md`: Supabase, Vercel, scheduled jobs, n8n hosting, providers, checklist, rollback; `vercel.json` with daily crons (D109)
+- [x] Found on the way: M20's CI failed because the agent's usage table, when it doesn't fit, couldn't be scrolled with the keyboard. Fixed in the shared table (`ScrollBox`) and tested at 320 px
+- **Result:** compressed JavaScript per page: public pages 257 → 219 KB, app pages about 26 KB less; on the dashboard, the part the page waits for went from 360 to 247 KB. Lighthouse on a local production build (median of 3): performance, accessibility and best practices 100 on the home and sign-in pages (mobile and desktop); dashboard 100 mobile, 99 desktop. 632 unit ✔ · 234 integration ✔ · 244 E2E ✔ · build ✔.
+- **Not done:** nothing is deployed. Hosted steps are written from the providers' docs, not run; the scheduled request (Supabase Cron with the secret in Vault) was run against the local database. Local Lighthouse numbers say nothing about real network or database distance.
 
 ### M22. Portfolio materials
 

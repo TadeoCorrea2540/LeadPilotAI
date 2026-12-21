@@ -13,10 +13,11 @@ import {
   type TooltipValueType,
 } from "recharts";
 import { axisTicks, type AcquisitionPoint, type ScoreBin } from "@/lib/analytics/metrics";
+import { WARM_THRESHOLD } from "@/lib/scoring";
 
 /** Shared chart furniture: hairline grid, recessive axes, theme tokens only. */
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
-const HEIGHT = 240; // includes the x-axis band
+const HEIGHT = 240; // includes the x-axis band; lazy-charts.tsx reserves the same (h-60)
 
 function yAxis(max: number) {
   const ticks = axisTicks(max);
@@ -104,9 +105,7 @@ export function AcquisitionChart({ data }: { data: AcquisitionPoint[] }) {
   );
 }
 
-/** Emphasis: the bins that qualify (60+) in the accent, the rest as context. */
-export const QUALIFYING_SCORE = 60;
-
+/** Emphasis: the bins that qualify in the accent, the rest as context. */
 export function ScoreChart({ data }: { data: ScoreBin[] }) {
   const content = ({ active, payload }: TooltipContentProps<TooltipValueType, string | number>) => {
     const bin = active ? (payload?.[0]?.payload as ScoreBin | undefined) : undefined;
@@ -147,7 +146,7 @@ export function ScoreChart({ data }: { data: ScoreBin[] }) {
           {data.map((bin) => (
             <Cell
               key={bin.from}
-              fill={bin.from >= QUALIFYING_SCORE ? "var(--chart-1)" : "var(--chart-axis)"}
+              fill={bin.from >= WARM_THRESHOLD ? "var(--chart-1)" : "var(--chart-axis)"}
             />
           ))}
         </Bar>
