@@ -171,7 +171,9 @@ export function ResearchCard({ data }: { data: ResearchCardData }) {
   return (
     <Card data-research={run?.status ?? "none"}>
       <CardHeader>
-        <CardTitle>Company research</CardTitle>
+        <CardTitle>
+          <h2>Company research</h2>
+        </CardTitle>
         <CardDescription>
           From the company&apos;s public pages. Page text is untrusted data for the AI.
         </CardDescription>

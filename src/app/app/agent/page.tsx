@@ -142,7 +142,7 @@ async function Agent({ searchParams }: Props) {
 
 function AgentSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading the agent">
+    <div role="status" aria-busy="true" aria-label="Loading the agent">
       <div className="mb-6 grid gap-2">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-96 max-w-full" />

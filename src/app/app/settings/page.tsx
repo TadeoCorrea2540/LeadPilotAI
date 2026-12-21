@@ -143,7 +143,7 @@ async function SettingsContent() {
             <h2>Members</h2>
           </CardTitle>
           <CardDescription>
-            People with access to this workspace. Invitations arrive in a later milestone.
+            People with access to this workspace. Invitations are not available yet.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -168,7 +168,7 @@ async function SettingsContent() {
 
 function SettingsSkeleton() {
   return (
-    <div className="grid max-w-3xl gap-6" aria-busy aria-label="Loading settings">
+    <div className="grid max-w-3xl gap-6" role="status" aria-busy aria-label="Loading settings">
       {[0, 1, 2, 3].map((i) => (
         <Skeleton key={i} className="h-44 w-full" />
       ))}

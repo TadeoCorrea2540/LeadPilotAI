@@ -242,7 +242,7 @@ function Column({
       aria-labelledby={headingId}
       data-stage={stage}
       className={cn(
-        "flex w-[min(80vw,18rem)] shrink-0 snap-start flex-col gap-2 rounded-lg border border-border bg-muted/50 p-2 transition-colors lg:w-auto lg:min-w-[13.5rem] lg:flex-1 lg:basis-0",
+        "flex w-[min(80vw,18rem)] shrink-0 snap-start flex-col gap-2 rounded-lg border border-border bg-muted/50 p-2 transition-colors lg:w-auto lg:min-w-[14.5rem] lg:flex-1 lg:basis-0 2xl:min-w-[13.5rem]",
         isOver && "border-primary bg-accent",
       )}
     >
@@ -362,7 +362,12 @@ function CardBody({
           >
             {lead.name}
           </Link>
-          <span className="truncate text-xs text-muted-foreground">{lead.company ?? "—"}</span>
+          <span
+            className="truncate text-xs text-muted-foreground"
+            title={lead.company ?? undefined}
+          >
+            {lead.company ?? "—"}
+          </span>
         </div>
         {actions}
       </div>

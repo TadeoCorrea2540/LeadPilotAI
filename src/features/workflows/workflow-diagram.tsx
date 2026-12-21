@@ -137,6 +137,25 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
 
 const nodeTypes = { step: StepNodeView };
 
+const PADDING = 24;
+
+/**
+ * The box is sized in CSS from its own width, so the server-rendered page
+ * already has the final height and nothing jumps when the diagram mounts.
+ * Breakpoints match `columnsFor`: n columns need n × 288 - 8 px.
+ */
+const HEIGHT_CLASS =
+  "h-(--rows-1) @min-[568px]:h-(--rows-2) @min-[856px]:h-(--rows-3) @min-[1144px]:h-(--rows-4) @min-[1432px]:h-(--rows-5) @min-[1720px]:h-(--rows-6)";
+
+function heightVars(count: number): React.CSSProperties {
+  return Object.fromEntries(
+    [1, 2, 3, 4, 5, 6].map((columns) => [
+      `--rows-${columns}`,
+      `${serpentine(count, columns).height + PADDING * 2}px`,
+    ]),
+  );
+}
+
 /**
  * Read-only diagram: no dragging, connecting, panning or zooming. The snake
  * layout fits the container at full size, so the page scrolls normally.
@@ -168,8 +187,7 @@ export function WorkflowDiagram({
     return () => observer.disconnect();
   }, []);
 
-  const padding = 24;
-  const columns = width ? columnsFor(width - padding * 2, nodes.length) : 1;
+  const columns = width ? columnsFor(width - PADDING * 2, nodes.length) : 1;
   const layout = useMemo(() => serpentine(nodes.length, columns), [nodes.length, columns]);
 
   const flowNodes: StepNode[] = useMemo(
@@ -211,43 +229,37 @@ export function WorkflowDiagram({
     [layout, nodes],
   );
 
-  const height = layout.height + padding * 2;
-
   return (
-    <div
-      ref={ref}
-      role="group"
-      aria-label={label}
-      className="workflow-diagram w-full"
-      style={{ height }}
-    >
-      {width ? (
-        <ReactFlow
-          key={columns}
-          nodes={flowNodes}
-          edges={flowEdges}
-          nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={{
-            padding: padding / Math.max(layout.width, 1),
-            maxZoom: 1,
-            minZoom: 0.5,
-          }}
-          minZoom={0.5}
-          maxZoom={1}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          nodesFocusable={false}
-          edgesFocusable={false}
-          elementsSelectable={false}
-          panOnDrag={false}
-          panOnScroll={false}
-          zoomOnScroll={false}
-          zoomOnPinch={false}
-          zoomOnDoubleClick={false}
-          preventScrolling={false}
-        />
-      ) : null}
+    <div className="@container">
+      <div
+        ref={ref}
+        role="group"
+        aria-label={label}
+        className={cn("workflow-diagram w-full", HEIGHT_CLASS)}
+        style={heightVars(nodes.length)}
+      >
+        {width ? (
+          <ReactFlow
+            key={columns}
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={nodeTypes}
+            // Placed by hand: fitView measures too early while the page is still loading.
+            viewport={{ x: Math.max(0, (width - layout.width) / 2), y: PADDING, zoom: 1 }}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            nodesFocusable={false}
+            edgesFocusable={false}
+            elementsSelectable={false}
+            panOnDrag={false}
+            panOnScroll={false}
+            zoomOnScroll={false}
+            zoomOnPinch={false}
+            zoomOnDoubleClick={false}
+            preventScrolling={false}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

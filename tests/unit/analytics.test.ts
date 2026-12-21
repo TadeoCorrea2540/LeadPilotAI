@@ -184,7 +184,7 @@ describe("KPIs", () => {
     const k = byKey(kpis({ ...input, dataSince: "2026-12-05T00:00:00Z" }));
     expect(k.leads!.comparison).toEqual({
       kind: "unavailable",
-      reason: "Not enough history to compare",
+      reason: "No earlier data yet",
     });
     const empty = byKey(kpis({ ...input, leads: [], dataSince: null }));
     expect(empty.leads).toMatchObject({ value: 0 });

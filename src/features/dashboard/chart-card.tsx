@@ -63,7 +63,10 @@ export function ChartCard({
         {empty ?? (
           <>
             {/* The table is always the accessible view; the drawn chart is visual only. */}
-            <div className={showTable ? undefined : "sr-only"}>{table}</div>
+            {/* Clipped to 1px, the table's own scroll box would be an unreachable scroll area. */}
+            <div className={showTable ? undefined : "sr-only [&>div]:overflow-visible"}>
+              {table}
+            </div>
             {showTable ? null : <div aria-hidden>{chart}</div>}
           </>
         )}

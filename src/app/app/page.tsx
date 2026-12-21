@@ -285,7 +285,7 @@ async function Activity({ ctx, timeZone }: { ctx: Ctx; timeZone: string }) {
 
 function AnalyticsSkeleton() {
   return (
-    <div className="grid gap-4" aria-busy aria-label="Loading dashboard numbers">
+    <div className="grid gap-4" role="status" aria-busy aria-label="Loading dashboard numbers">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className="h-28" />
@@ -308,6 +308,7 @@ function ActivitySkeleton() {
   return (
     <div
       className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3"
+      role="status"
       aria-busy
       aria-label="Loading activity"
     >
@@ -320,7 +321,7 @@ function ActivitySkeleton() {
 
 function OverviewSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy aria-label="Loading overview">
+    <div className="grid gap-6" role="status" aria-busy aria-label="Loading overview">
       <div className="grid gap-2">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="h-4 w-80 max-w-full" />

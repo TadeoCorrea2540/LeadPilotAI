@@ -71,7 +71,7 @@ export function LeadForm({
         <FormMessage status={state.status} message={state.message} />
       )}
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="grid items-start gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">Contact</legend>
         <Field name="fullName" label="Full name" state={state} autoComplete="off" required />
         <Field name="email" label="Email" type="email" state={state} autoComplete="off" required />
@@ -79,7 +79,7 @@ export function LeadForm({
         <Field name="phone" label="Phone" type="tel" state={state} autoComplete="off" />
       </fieldset>
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="grid items-start gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">Company</legend>
         <Field name="companyName" label="Company name" state={state} autoComplete="off" />
         <Field
@@ -106,7 +106,7 @@ export function LeadForm({
           />
           <FieldError id="message-error" errors={err.message} />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <Field
             name="budget"
             label="Stated budget"

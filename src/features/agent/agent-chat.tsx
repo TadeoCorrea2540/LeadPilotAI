@@ -98,7 +98,10 @@ export function AgentChat({
   const [error, setError] = useState<string | null>(null);
   const [deleting, startDelete] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  /** Set by the first question, so opening the page never scrolls it. */
+  const followRef = useRef(false);
 
   // Opening another conversation (or "New chat") replaces what is shown, but
   // the server catching up with the conversation we are in does not.
@@ -115,7 +118,10 @@ export function AgentChat({
   }
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+    // On phones the log grows with the page, so new messages may need the window to follow.
+    if (followRef.current) endRef.current?.scrollIntoView({ block: "nearest" });
   }, [items]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -176,6 +182,7 @@ export function AgentChat({
   async function send(question: string) {
     const message = question.trim();
     if (!message || running || !canChat || mismatch) return;
+    followRef.current = true;
     setError(null);
     setDraft("");
     setItems((prev) => [...prev, { role: "user", text: message }]);
@@ -335,7 +342,14 @@ export function AgentChat({
         </p>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4" aria-live="polite" aria-busy={running}>
+      <div
+        ref={logRef}
+        role="log"
+        aria-label="Conversation"
+        aria-busy={running}
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto p-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+      >
         {items.length === 0 ? (
           <div className="grid h-full content-center justify-items-center gap-4 py-8 text-center">
             <Bot className="size-8 text-ai" aria-hidden />

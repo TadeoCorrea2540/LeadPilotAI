@@ -17,7 +17,9 @@ export default function AppNotFound() {
         <EmptyMedia variant="icon">
           <Compass aria-hidden />
         </EmptyMedia>
-        <EmptyTitle>Page not found</EmptyTitle>
+        <EmptyTitle className="text-base">
+          <h1>Page not found</h1>
+        </EmptyTitle>
         <EmptyDescription>
           This page doesn&apos;t exist or you don&apos;t have access to it.
         </EmptyDescription>

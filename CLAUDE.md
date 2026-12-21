@@ -114,7 +114,9 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 - App shell (`src/app/app/layout.tsx`): static frame + Suspense islands using `loadShell()`;
   nav items live in `features/shell/nav.ts` (unit test checks every href has a page).
   Unbuilt sections use `SectionPlaceholder` with their milestone — never fake data.
-- Check light + dark and 390/768/1440/1920 widths before calling a page done.
+- Check light + dark and 390/768/1440/1920 widths before calling a page done; add new pages and
+  dialogs to `tests/e2e/a11y.spec.ts`.
+- Loading skeletons: `role="status" aria-busy aria-label="Loading …"`. Error pages call `retry`.
 
 ## Definition of done per milestone
 

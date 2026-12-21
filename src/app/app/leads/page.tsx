@@ -85,7 +85,7 @@ async function Leads({ searchParams }: Props) {
 
 function LeadsSkeleton() {
   return (
-    <div className="grid gap-4" aria-busy aria-label="Loading leads">
+    <div className="grid gap-4" role="status" aria-busy aria-label="Loading leads">
       <div className="flex items-end justify-between">
         <div className="grid gap-2">
           <Skeleton className="h-8 w-32" />

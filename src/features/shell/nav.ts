@@ -125,7 +125,11 @@ function segmentLabel(segment: string): string {
 
 export function breadcrumbsFor(pathname: string): Crumb[] {
   const item = activeNavItem(pathname);
-  if (!item || item.href === "/app") return [{ label: "Overview" }];
+  if (pathname === "/app") return [{ label: "Overview" }];
+  // Nothing but the overview matches: an unknown address under /app.
+  if (!item || item.href === "/app") {
+    return [{ label: "Overview", href: "/app" }, { label: "Page not found" }];
+  }
   const crumbs: Crumb[] = [{ label: "Overview", href: "/app" }];
   const rest = pathname.slice(item.href.length).split("/").filter(Boolean);
   crumbs.push(rest.length ? { label: item.label, href: item.href } : { label: item.label });

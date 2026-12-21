@@ -52,5 +52,6 @@ Integration and E2E tests share one local database, so run one after the other.
 | Email sending without approval           | `negative` (page and direct database API)                                                                     |
 | Duplicate appointments                   | `negative` (two tabs, same time)                                                                              |
 | Invalid AI responses                     | integration `qualification`, unit `anthropic-adapter` — not in the browser: the demo never calls a live model |
+| Accessibility and keyboard               | `a11y`: axe on every page and the main dialogs, focus, reduced motion; unit `ui-states`                       |
 
 The journey also fails on horizontal overflow, a missing or repeated `h1`, or an uncaught page error.

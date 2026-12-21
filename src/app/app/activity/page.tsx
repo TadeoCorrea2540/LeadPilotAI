@@ -247,7 +247,7 @@ function RunRow({ item }: { item: RunItem }) {
 
 function ActivitySkeleton() {
   return (
-    <div className="grid gap-4" aria-busy aria-label="Loading activity">
+    <div className="grid gap-4" role="status" aria-busy aria-label="Loading activity">
       <Skeleton className="h-10 w-64" />
       <Skeleton className="h-9 w-full" />
       <Skeleton className="h-96 w-full" />

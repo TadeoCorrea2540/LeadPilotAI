@@ -163,7 +163,9 @@ const columns = helper.columns([
         >
           {row.original.fullName}
         </Link>
-        <span className="truncate text-xs text-muted-foreground">{row.original.email}</span>
+        <span className="truncate text-xs text-muted-foreground" title={row.original.email}>
+          {row.original.email}
+        </span>
       </div>
     ),
   }),
@@ -173,9 +175,13 @@ const columns = helper.columns([
     sortUndefined: "last",
     cell: ({ row }) => (
       <div className="grid min-w-36 gap-0.5">
-        <span className="truncate">{row.original.company ?? "—"}</span>
+        <span className="truncate" title={row.original.company ?? undefined}>
+          {row.original.company ?? "—"}
+        </span>
         {row.original.jobTitle ? (
-          <span className="truncate text-xs text-muted-foreground">{row.original.jobTitle}</span>
+          <span className="truncate text-xs text-muted-foreground" title={row.original.jobTitle}>
+            {row.original.jobTitle}
+          </span>
         ) : null}
       </div>
     ),
@@ -382,7 +388,7 @@ export function LeadsTable({
           <EmptyDescription>
             {view === "archived"
               ? "Leads you archive appear here and can be restored."
-              : "Add a lead by hand to try qualification. Form, webhook and Gmail intake arrive in later milestones."}
+              : "Add a lead by hand, import a CSV or connect a form to the lead webhook in Settings."}
           </EmptyDescription>
         </EmptyHeader>
         {view === "active" && canWrite ? (

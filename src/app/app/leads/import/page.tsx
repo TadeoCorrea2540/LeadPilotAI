@@ -87,7 +87,9 @@ async function ImportContent({ searchParams }: Props) {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>CSV file</CardTitle>
+            <CardTitle>
+              <h2>CSV file</h2>
+            </CardTitle>
             <CardDescription>
               Every row is checked before anything is written. Only valid rows are imported.
               {ctx.isDemo ? " Demo workspaces hold up to 200 leads." : null}
@@ -140,7 +142,7 @@ async function GmailSection() {
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1.5">
           <CardTitle className="flex flex-wrap items-center gap-2">
-            Gmail inbox
+            <h2>Gmail inbox</h2>
             {info.mode === "demo" ? (
               <Badge variant="simulated">Simulated · sample inbox</Badge>
             ) : (
@@ -212,7 +214,7 @@ async function GmailSection() {
 
 function ImportSkeleton() {
   return (
-    <div className="grid gap-4" aria-busy aria-label="Loading import">
+    <div className="grid gap-4" role="status" aria-busy aria-label="Loading import">
       <Skeleton className="h-9 w-48" />
       <Skeleton className="h-80 w-full" />
     </div>

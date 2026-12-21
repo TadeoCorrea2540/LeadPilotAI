@@ -91,11 +91,11 @@ function WorkflowCard({ item }: { item: WorkflowOverviewItem }) {
         data-workflow={workflow.key}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-start gap-2">
             <span className="grid size-7 shrink-0 place-items-center rounded-md border border-border font-mono text-xs font-semibold">
               {workflow.code}
             </span>
-            <h2 className="truncate text-base font-semibold">{workflow.name}</h2>
+            <h2 className="min-w-0 text-base leading-snug font-semibold">{workflow.name}</h2>
           </div>
           {impl.kind === "app" ? (
             <Badge variant="outline">Runs in the app</Badge>
@@ -155,7 +155,7 @@ function WorkflowCard({ item }: { item: WorkflowOverviewItem }) {
 
 function WorkflowsSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy aria-label="Loading workflows">
+    <div className="grid gap-6" role="status" aria-busy aria-label="Loading workflows">
       <div className="grid gap-2">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-4 w-96 max-w-full" />

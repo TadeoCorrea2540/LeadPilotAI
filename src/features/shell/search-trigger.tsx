@@ -12,7 +12,7 @@ export function SearchTrigger() {
       <Button
         variant="outline"
         onClick={() => setPaletteOpen(true)}
-        className="hidden h-8 w-56 justify-start gap-2 px-2.5 font-normal text-muted-foreground md:inline-flex lg:w-64"
+        className="hidden h-8 w-64 justify-start gap-2 px-2.5 font-normal text-muted-foreground lg:inline-flex"
       >
         <SearchIcon className="size-4" aria-hidden />
         <span className="flex-1 text-left">Search or jump to…</span>
@@ -25,7 +25,7 @@ export function SearchTrigger() {
         variant="ghost"
         size="icon"
         onClick={() => setPaletteOpen(true)}
-        className="md:hidden"
+        className="lg:hidden"
         aria-label="Search or jump to"
       >
         <SearchIcon aria-hidden />

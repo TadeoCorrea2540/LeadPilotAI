@@ -14,10 +14,10 @@ import {
 
 export default function AppError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -29,7 +29,9 @@ export default function AppError({
         <EmptyMedia variant="icon">
           <CircleAlert className="text-danger" aria-hidden />
         </EmptyMedia>
-        <EmptyTitle>This page couldn&apos;t load</EmptyTitle>
+        <EmptyTitle className="text-base">
+          <h1>This page couldn&apos;t load</h1>
+        </EmptyTitle>
         <EmptyDescription>
           Something went wrong on our side. Try again; if it keeps happening, refresh the page.
           {error.digest ? (
@@ -38,7 +40,7 @@ export default function AppError({
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button onClick={reset} variant="outline">
+        <Button onClick={retry} variant="outline">
           <RotateCw aria-hidden />
           Try again
         </Button>

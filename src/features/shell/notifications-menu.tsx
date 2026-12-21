@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useId, useTransition } from "react";
 import Link from "next/link";
 import { BellIcon, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ export function NotificationsMenu({
   unread: number;
   items: NotificationView[];
 }) {
+  const titleId = useId();
   const [pending, startTransition] = useTransition();
   const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
 
@@ -50,9 +51,16 @@ export function NotificationsMenu({
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent
+        align="end"
+        collisionPadding={12}
+        className="w-80 max-w-[calc(100vw-1.5rem)] p-0"
+        aria-labelledby={titleId}
+      >
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <h2 className="text-sm font-semibold">Notifications</h2>
+          <h2 id={titleId} className="text-sm font-semibold">
+            Notifications
+          </h2>
           <Button
             variant="ghost"
             size="sm"

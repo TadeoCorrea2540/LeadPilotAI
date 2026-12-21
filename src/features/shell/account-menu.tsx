@@ -41,7 +41,12 @@ export function AccountMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="rounded-full"
+          aria-label={`Account menu, ${initialsOf(name)}`}
+        >
           <Avatar className="size-7">
             <AvatarFallback className="text-xs font-medium">{initialsOf(name)}</AvatarFallback>
           </Avatar>

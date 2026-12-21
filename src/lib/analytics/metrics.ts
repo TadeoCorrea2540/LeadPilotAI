@@ -93,7 +93,7 @@ export function kpis(input: KpiInput): Kpi[] {
     input.dataSince !== null && Date.parse(input.dataSince) <= period.prevFrom.getTime();
   const noHistory: Comparison = {
     kind: "unavailable",
-    reason: input.dataSince ? "Not enough history to compare" : "No data to compare yet",
+    reason: input.dataSince ? "No earlier data yet" : "No data to compare yet",
   };
   const comparison = (
     current: number | null,

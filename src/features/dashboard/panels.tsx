@@ -107,7 +107,7 @@ export function PendingActionsPanel({ pending }: { pending: DashboardActivity["p
       hrefLabel="Email Center"
     >
       {pending.items.length ? (
-        <ul className="grid gap-1">
+        <ul className="-mx-2 grid grid-cols-1 gap-1">
           {pending.items.map((item) => {
             const meta = ACTION_META[item.kind];
             return (
@@ -119,7 +119,9 @@ export function PendingActionsPanel({ pending }: { pending: DashboardActivity["p
                 >
                   <meta.icon className={`mt-0.5 size-4 ${meta.className}`} aria-hidden />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{item.title}</span>
+                    <span className="block truncate text-sm font-medium" title={item.title}>
+                      {item.title}
+                    </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {meta.label} · {item.detail}
                     </span>
@@ -251,7 +253,7 @@ export function RecentLeadsPanel({ leads }: { leads: DashboardActivity["recentLe
   return (
     <Panel id="recent-leads" title="Recent leads" href="/app/leads" hrefLabel="All leads">
       {leads.length ? (
-        <ul className="grid gap-1">
+        <ul className="-mx-2 grid grid-cols-1 gap-1">
           {leads.map((l) => (
             <li key={l.id}>
               <Link
@@ -291,7 +293,7 @@ export function WorkflowActivityPanel({ runs }: { runs: DashboardActivity["runs"
       hrefLabel="Workflows"
     >
       {runs.length ? (
-        <ul className="grid gap-1">
+        <ul className="-mx-2 grid grid-cols-1 gap-1">
           {runs.map((r) => {
             const status = runStatus(r.status);
             return (

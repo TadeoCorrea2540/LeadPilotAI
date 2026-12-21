@@ -92,7 +92,9 @@ function IntegrationCardView({ card, canTest }: { card: IntegrationCard; canTest
         </span>
         <div className="grid min-w-0 flex-1 gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base">{name}</CardTitle>
+            <CardTitle className="text-base">
+              <h2>{name}</h2>
+            </CardTitle>
             <Badge
               variant={status.variant}
               dot={status.variant !== "simulated" && status.variant !== "outline"}
@@ -219,7 +221,12 @@ function ActivityLink({ point }: { point: NonNullable<IntegrationCard["lastSucce
 
 function IntegrationsSkeleton() {
   return (
-    <div className="grid gap-4 lg:grid-cols-2" aria-busy aria-label="Loading integrations">
+    <div
+      className="grid gap-4 lg:grid-cols-2"
+      role="status"
+      aria-busy
+      aria-label="Loading integrations"
+    >
       {Array.from({ length: 5 }, (_, i) => (
         <Skeleton key={i} className="h-80 w-full" />
       ))}

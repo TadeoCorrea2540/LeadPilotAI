@@ -132,7 +132,7 @@ async function WorkflowView({ params, searchParams }: Props) {
                 href={`${SOURCE_URL}/blob/main/n8n/workflows/${workflow.n8nFile}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-xs text-primary underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-1 font-mono text-xs text-primary-strong underline-offset-4 hover:underline"
               >
                 {workflow.n8nFile}
                 <ExternalLink className="size-3" aria-hidden />
@@ -382,7 +382,7 @@ function RunDetail({ run, workflowKey }: { run: WorkflowRun; workflowKey: string
   const recorded = workflowOf(workflowKey)?.nodes.filter((n) => n.recorded) ?? [];
   const missing = recorded.filter((n) => !run.events.some((e) => e.stepKey === n.id));
   return (
-    <Card data-run-id={run.id}>
+    <Card data-run-id={run.id} className="self-start lg:sticky lg:top-20">
       <CardHeader>
         <CardTitle>
           <h2>Run detail</h2>
@@ -483,7 +483,7 @@ function RunDetail({ run, workflowKey }: { run: WorkflowRun; workflowKey: string
 
 function WorkflowSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy aria-label="Loading workflow">
+    <div className="grid gap-6" role="status" aria-busy aria-label="Loading workflow">
       <Skeleton className="h-4 w-28" />
       <div className="grid gap-2">
         <Skeleton className="h-8 w-72" />

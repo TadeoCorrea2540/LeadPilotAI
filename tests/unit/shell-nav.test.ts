@@ -71,4 +71,11 @@ describe("breadcrumbsFor", () => {
     ]);
     expect(breadcrumbsFor("/app/leads/new").at(-1)).toEqual({ label: "New" });
   });
+
+  it("says so when the address is unknown", () => {
+    expect(breadcrumbsFor("/app/nope")).toEqual([
+      { label: "Overview", href: "/app" },
+      { label: "Page not found" },
+    ]);
+  });
 });

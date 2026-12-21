@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "cn";
+import { useReturnFocus } from "@/components/ui/use-return-focus";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
 }) {
+  const focus = useReturnFocus(props);
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -60,6 +62,7 @@ function SheetContent({
           className,
         )}
         {...props}
+        {...focus}
       >
         {children}
         {showCloseButton && (

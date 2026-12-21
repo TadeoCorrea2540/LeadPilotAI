@@ -276,10 +276,16 @@ breakdown → draft → approve → simulated send → execution history), then 
 
 ## Phase 6 — Polish & delivery
 
-### M20. Visual QA & accessibility
+### M20. Visual QA & accessibility ✅ (2026-12-20)
 
-- [ ] Screenshot every major page at 1440×900, 1920×1080, 768×1024, 390×844, light/dark; fix issues
-- [ ] Keyboard nav, focus, contrast, reduced motion, no horizontal overflow
+- [x] Every page and the main dialogs captured at 1440×900, 1920×1080, 768×1024 and 390×844, light and dark (268 captures per round), measured (overflow, headings, clipped text, console errors, axe) and reviewed by eye
+- [x] Keyboard, focus, contrast, reduced motion and overflow: permanent gate in `tests/e2e/a11y.spec.ts` (D103)
+- [x] Layout fixed: workflow diagram height and centering (it could open with a large empty box); AI Agent page opened scrolled down; calendar week unreadable below 1280 px (now a list by day); breadcrumbs cut on tablets; "New lead" fields out of line; workflow names cut; emails broken mid-word; run detail stays in view beside a long run history
+- [x] Accessibility fixed: focus is given back when a dialog opened without a trigger closes (⌘K, reset, mobile menu, menus) (D104); loading skeletons announced; notifications popover named; lead and integration cards are headings; calendar links at least 24 px; link contrast in dark mode; ⌘K list valid for screen readers
+- [x] Added: branded 404 (outside and inside the app shell) and error pages; "Try again" now loads the data again instead of only re-rendering (D105)
+- [x] Outdated copy that announced features already built (empty Leads page) or a milestone (Settings) rewritten
+- **Result:** 627 unit ✔ · 234 integration ✔ · 228 E2E ✔ (48 new, repeated 3×) · build ✔ · axe without findings on every captured page and dialog; no horizontal overflow.
+- **Not covered:** a real screen reader and browsers other than Chromium; axe finds only part of the accessibility problems, so this is not a WCAG conformance claim.
 
 ### M21. Performance & deployment prep
 

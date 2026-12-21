@@ -110,7 +110,7 @@ async function Pipeline() {
 
 function PipelineSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy aria-label="Loading pipeline">
+    <div className="grid gap-6" role="status" aria-busy aria-label="Loading pipeline">
       <div className="grid gap-2">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-96 max-w-full" />

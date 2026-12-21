@@ -169,7 +169,7 @@ function MeetingChip({
   return (
     <Link
       href={`/app/leads/${a.leadId}#meetings`}
-      className="flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 text-xs hover:bg-muted"
+      className="flex min-h-6 min-w-0 items-center gap-1.5 rounded-sm px-1 text-xs hover:bg-muted"
       title={`${a.title} · ${a.leadName} · ${status?.label ?? a.status}`}
     >
       <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", MEETING_DOT[a.status])} />
@@ -242,7 +242,7 @@ function MonthView({
                   {items.length > 3 ? (
                     <Link
                       href={href("agenda", d)}
-                      className="px-1 text-xs text-muted-foreground hover:underline"
+                      className="flex min-h-6 items-center px-1 text-xs text-muted-foreground hover:underline"
                     >
                       +{items.length - 3} more
                     </Link>
@@ -270,7 +270,7 @@ function WeekView({
 }) {
   return (
     <div
-      className="grid overflow-hidden rounded-lg border border-border md:grid-cols-7"
+      className="grid overflow-hidden rounded-lg border border-border xl:grid-cols-7"
       data-testid="calendar-week"
     >
       {weekDays(date).map((d) => {
@@ -279,7 +279,7 @@ function WeekView({
           <section
             key={d}
             aria-label={dayLabel(d)}
-            className="grid content-start gap-1 border-b border-border p-2 last:border-b-0 md:min-h-48 md:border-r md:border-b-0 md:last:border-r-0"
+            className="grid content-start gap-1 border-b border-border p-2 last:border-b-0 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-3 sm:p-3 xl:min-h-48 xl:grid-cols-1 xl:border-r xl:border-b-0 xl:p-2 xl:last:border-r-0"
           >
             <h3
               className={cn(
@@ -290,31 +290,33 @@ function WeekView({
               {dayLabel(d)}
               {d === today ? <span className="sr-only"> (today)</span> : null}
             </h3>
-            {items.length ? (
-              items.map((a) => (
-                <Link
-                  key={a.id}
-                  href={`/app/leads/${a.leadId}#meetings`}
-                  className="grid gap-0.5 rounded-md border border-border bg-card p-2 text-xs hover:bg-muted"
-                >
-                  <span className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
-                    <span
-                      aria-hidden
-                      className={cn("size-1.5 rounded-full", MEETING_DOT[a.status])}
-                    />
-                    {timeLabel(new Date(a.startsAt), timeZone)}–
-                    {timeLabel(new Date(a.endsAt), timeZone)}
-                  </span>
-                  <span className="font-medium break-words">{a.title}</span>
-                  <span className="text-muted-foreground">
-                    {a.leadName} · {MEETING_STATUS[a.status]?.label ?? a.status}
-                    {a.provider === "simulated" ? " · Simulated" : ""}
-                  </span>
-                </Link>
-              ))
-            ) : (
-              <p className="text-xs text-muted-foreground md:sr-only">No meetings</p>
-            )}
+            <div className="grid min-w-0 content-start gap-1">
+              {items.length ? (
+                items.map((a) => (
+                  <Link
+                    key={a.id}
+                    href={`/app/leads/${a.leadId}#meetings`}
+                    className="grid gap-0.5 rounded-md border border-border bg-card p-2 text-xs hover:bg-muted"
+                  >
+                    <span className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
+                      <span
+                        aria-hidden
+                        className={cn("size-1.5 rounded-full", MEETING_DOT[a.status])}
+                      />
+                      {timeLabel(new Date(a.startsAt), timeZone)}–
+                      {timeLabel(new Date(a.endsAt), timeZone)}
+                    </span>
+                    <span className="font-medium break-words">{a.title}</span>
+                    <span className="text-muted-foreground">
+                      {a.leadName} · {MEETING_STATUS[a.status]?.label ?? a.status}
+                      {a.provider === "simulated" ? " · Simulated" : ""}
+                    </span>
+                  </Link>
+                ))
+              ) : (
+                <p className="text-xs text-muted-foreground xl:sr-only">No meetings</p>
+              )}
+            </div>
           </section>
         );
       })}
@@ -395,7 +397,7 @@ function AgendaView({
 
 function CalendarSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading calendar">
+    <div role="status" aria-busy="true" aria-label="Loading calendar">
       <div className="mb-6 grid gap-2">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-80 max-w-full" />

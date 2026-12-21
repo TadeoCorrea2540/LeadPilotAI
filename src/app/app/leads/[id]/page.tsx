@@ -12,6 +12,7 @@ import {
   Sparkles,
   TriangleAlert,
 } from "lucide-react";
+import { EmailText } from "@/components/email-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -168,7 +169,9 @@ async function LeadView({ params, searchParams }: Props) {
           <QualificationCard lead={lead} ctx={ctx} />
           <Card>
             <CardHeader>
-              <CardTitle>Automation runs</CardTitle>
+              <CardTitle>
+                <h2>Automation runs</h2>
+              </CardTitle>
               <CardDescription>Each step of the workflows that touched this lead.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -210,7 +213,9 @@ function QualificationCard({ lead, ctx }: { lead: LeadDetail; ctx: Ctx }) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>AI qualification</CardTitle>
+          <CardTitle>
+            <h2>AI qualification</h2>
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3">
           {lead.activeJob ? (
@@ -241,7 +246,7 @@ function QualificationCard({ lead, ctx }: { lead: LeadDetail; ctx: Ctx }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Sparkles className="size-4 text-ai" aria-hidden />
-          AI qualification
+          <h2>AI qualification</h2>
         </CardTitle>
         <CardDescription>
           Assessed <Time iso={latestAi.createdAt} />
@@ -355,13 +360,15 @@ function ContactCard({ lead }: { lead: LeadDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Contact</CardTitle>
+        <CardTitle>
+          <h2>Contact</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <dl className="grid gap-2">
           <Fact label="Email">
             <a href={`mailto:${lead.email}`} className="underline-offset-4 hover:underline">
-              {lead.email}
+              <EmailText value={lead.email} />
             </a>
           </Fact>
           <Fact label="Phone">
@@ -397,7 +404,9 @@ function CompanyCard({ lead }: { lead: LeadDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Company</CardTitle>
+        <CardTitle>
+          <h2>Company</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         {c ? (
@@ -451,7 +460,9 @@ async function CrmCard({ lead, ctx }: { lead: LeadDetail; ctx: Ctx }) {
   return (
     <Card data-testid="crm-card">
       <CardHeader>
-        <CardTitle>CRM</CardTitle>
+        <CardTitle>
+          <h2>CRM</h2>
+        </CardTitle>
         {canSync ? (
           <CardAction>
             <CrmSyncButton
@@ -500,7 +511,7 @@ function EmailsCard({ lead, ctx, tone }: { lead: LeadDetail; ctx: Ctx; tone: Ton
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Mail className="size-4" aria-hidden />
-          Emails
+          <h2>Emails</h2>
         </CardTitle>
         <CardDescription>Drafted by AI, sent only after a person approves them.</CardDescription>
       </CardHeader>
@@ -514,6 +525,7 @@ function EmailsCard({ lead, ctx, tone }: { lead: LeadDetail; ctx: Ctx; tone: Ton
                   <Link
                     href={`/app/email?draft=${d.id}`}
                     className="min-w-0 truncate underline-offset-4 hover:underline"
+                    title={d.subject}
                   >
                     {d.subject}
                   </Link>
@@ -551,7 +563,7 @@ async function MeetingsCard({ lead, ctx }: { lead: LeadDetail; ctx: Ctx }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CalendarDays className="size-4" aria-hidden />
-          Meetings
+          <h2>Meetings</h2>
         </CardTitle>
         {canBook ? (
           <CardAction>
@@ -620,7 +632,9 @@ function UsageCard({ lead }: { lead: LeadDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>AI usage</CardTitle>
+        <CardTitle>
+          <h2>AI usage</h2>
+        </CardTitle>
         <CardDescription>Costs are estimates; simulated calls cost nothing.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -661,7 +675,9 @@ function NotesCard({ lead, canWrite }: { lead: LeadDetail; canWrite: boolean }) 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Notes</CardTitle>
+        <CardTitle>
+          <h2>Notes</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         {canWrite && !lead.archivedAt ? (
@@ -723,10 +739,12 @@ function TimelineCard({ lead }: { lead: LeadDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Timeline</CardTitle>
+        <CardTitle>
+          <h2>Timeline</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent>
-        <ol className="grid gap-3 border-l border-border pl-4">
+        <ol className="ml-1 grid gap-3 border-l border-border pl-4">
           {items.map((item) => (
             <li key={item.id} className="relative grid gap-0.5 text-sm">
               <span
@@ -750,7 +768,7 @@ function TimelineCard({ lead }: { lead: LeadDetail }) {
 
 function LeadSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy aria-label="Loading lead">
+    <div className="grid gap-6" role="status" aria-busy aria-label="Loading lead">
       <div className="flex items-start justify-between gap-4">
         <div className="grid gap-2">
           <Skeleton className="h-8 w-56" />

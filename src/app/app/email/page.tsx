@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { RelativeTime } from "@/components/relative-time";
+import { EmailText } from "@/components/email-text";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -252,7 +253,9 @@ function DraftListRow({
             <RelativeTime iso={item.sentAt ?? item.updatedAt} />
           </span>
         </span>
-        <span className="truncate text-sm">{item.subject}</span>
+        <span className="truncate text-sm" title={item.subject}>
+          {item.subject}
+        </span>
         <span className="line-clamp-2 text-xs text-muted-foreground">{item.preview}</span>
         <span className="flex flex-wrap items-center gap-1.5">
           {EMAIL_TABS[tab].statuses.length > 1 ? (
@@ -380,9 +383,11 @@ function DraftPanel({
     <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_18rem]" data-draft-id={draft.id}>
       <Card>
         <CardHeader>
-          <CardTitle className="break-words">Email to {draft.lead.fullName}</CardTitle>
-          <CardDescription className="break-all">
-            To: {draft.lead.email}
+          <CardTitle className="break-words">
+            <h2>Email to {draft.lead.fullName}</h2>
+          </CardTitle>
+          <CardDescription className="break-words">
+            To: <EmailText value={draft.lead.email} />
             {draft.lead.archived ? " · lead archived" : ""}
           </CardDescription>
           <CardAction>
@@ -483,7 +488,9 @@ function DraftPanel({
       <div className="grid content-start gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Lead</CardTitle>
+            <CardTitle>
+              <h2>Lead</h2>
+            </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
             <div>
@@ -524,7 +531,9 @@ function DraftPanel({
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>History</CardTitle>
+            <CardTitle>
+              <h2>History</h2>
+            </CardTitle>
             <CardDescription>
               Approvals and sends are recorded and can&apos;t be edited.
             </CardDescription>
@@ -567,7 +576,7 @@ function DraftPanel({
 
 function EmailSkeleton() {
   return (
-    <div className="grid gap-4" aria-busy aria-label="Loading emails">
+    <div className="grid gap-4" role="status" aria-busy aria-label="Loading emails">
       <div className="grid gap-2">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-4 w-96 max-w-full" />
