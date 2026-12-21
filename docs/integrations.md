@@ -91,7 +91,7 @@ Needs `LEAD_WEBHOOK_SECRET` (it checks the page tokens) and `NEXT_PUBLIC_SITE_UR
 public address, which the link and the embed code use. An admin creates the form in Settings →
 Website form and pastes the embed code into their site; the link works on its own too. Messages go
 through the same ingestion as the lead webhook, so with `ORCHESTRATOR_DRIVER=n8n` n8n qualifies them
-like any other lead. Nothing to set up in n8n: workflow A is only for senders that sign requests
+like any other lead. Turn on "Company website" and ask for a work email so the research has a domain to read, and "When do you want to start?" to fill the lead's urgency. Profile fit compares companies with Settings → Ideal customer. Nothing to set up in n8n: workflow A is only for senders that sign requests
 themselves.
 
 ## What is never shown

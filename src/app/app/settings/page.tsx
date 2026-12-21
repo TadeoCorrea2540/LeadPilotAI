@@ -12,6 +12,8 @@ import {
 import { requireMember } from "@/lib/auth/session";
 import { ROLE_LABELS, isRole } from "@/lib/auth/permissions";
 import { getEmailSettings } from "@/services/email/drafts";
+import { IdealCustomerForm } from "@/features/settings/ideal-customer-form";
+import { getIdealCustomer } from "@/services/workspace/icp";
 import { getProfile } from "@/services/workspace/profile";
 import { listMembers } from "@/services/workspace/workspaces";
 import { LeadWebhookDetails } from "@/features/settings/lead-webhook";
@@ -25,6 +27,7 @@ import {
   updateLeadFormAction,
   revealLeadWebhookKeyAction,
   updateEmailSettingsAction,
+  updateIdealCustomerAction,
   updateProfileAction,
 } from "./actions";
 
@@ -43,11 +46,12 @@ export default function SettingsPage() {
 
 async function SettingsContent() {
   const ctx = await requireMember("viewer");
-  const [profile, members, email, leadForm] = await Promise.all([
+  const [profile, members, email, leadForm, icp] = await Promise.all([
     getProfile(ctx),
     listMembers(ctx),
     getEmailSettings(ctx),
     getLeadForm(ctx),
+    getIdealCustomer(ctx),
   ]);
   const canManage = ctx.can("workspace.manage");
   const webhook = getLeadWebhookInfo(ctx);
@@ -90,6 +94,22 @@ async function SettingsContent() {
             name={ctx.workspace.name}
             canEdit={ctx.can("workspace.manage")}
           />
+        </CardContent>
+      </Card>
+
+      <Card data-testid="ideal-customer-card">
+        <CardHeader>
+          <CardTitle>
+            <h2>Ideal customer</h2>
+          </CardTitle>
+          <CardDescription>
+            Who you sell to. Qualification compares each lead&apos;s company with this for profile
+            fit, the largest part of the score (30 of 100). Left empty, no company counts as a
+            match.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <IdealCustomerForm action={updateIdealCustomerAction} icp={icp} canEdit={canManage} />
         </CardContent>
       </Card>
 

@@ -309,6 +309,13 @@ Added after M21 so a user can connect a site without code: Settings → Website 
 - **Result:** 640 unit ✔ · 243 integration ✔ · 264 E2E ✔ (20 new: set-up, visitor, new address, embed on another origin with frame sizing, headers, axe light/dark) · build ✔. Checked by hand in the browser with a local n8n: a form pasted on another site created a lead and n8n ran its qualification.
 - **Not covered:** the form needs JavaScript (Cache Components stream it; a `<noscript>` note says so). No CAPTCHA: if spam gets past the token, honeypot and limits, add one. The embed code uses `NEXT_PUBLIC_SITE_URL`, so it is right only once that is set to the public address.
 
+### M21c. Ideal customer and start-date question ✅ (2026-12-21)
+
+- [x] Settings → Ideal customer: industries, regions (comma-separated), company sizes and notes; admins edit, members read, audited. Qualification already read `workspace_settings.icp`; it only had no screen (D113)
+- [x] Website form: optional "When do you want to start?" (as soon as possible / next few months / just exploring), stored as the lead's urgency, which purchase intent uses
+- **Result:** 643 unit ✔ · 247 integration ✔ · 268 E2E ✔ (new: saving the ideal customer, a visitor answering the start-date question) · build ✔. Checked in the browser at 390 px and desktop, light and dark.
+- **Not covered:** existing scores do not change until the lead is qualified again.
+
 ### M22. Portfolio materials
 
 - [ ] Screenshots, architecture + workflow diagrams, public README, 90-second demo script, Upwork case study (self-initiated, no invented outcomes)

@@ -1,3 +1,5 @@
+import { ICP_LIMITS } from "@/lib/leads/icp";
+import { idealCustomerInput, idealCustomerSchema } from "@/lib/validation/icp";
 import { describe, expect, it } from "vitest";
 import { leadFormEmbedCode, leadFormUrl } from "@/lib/lead-forms/embed";
 import { LEAD_FORM_FIELDS } from "@/lib/lead-forms/fields";
@@ -109,6 +111,41 @@ describe("website form settings", () => {
     expect(bad([...base.filter(([k]) => k !== "title"), ["title", "  "]])).toBe(false);
     expect(bad([...base.filter(([k]) => k !== "intro"), ["intro", "x".repeat(301)]])).toBe(false);
     expect(bad([...base.filter(([k]) => k !== "theme"), ["theme", "neon"]])).toBe(false);
-    expect(LEAD_FORM_FIELDS).toHaveLength(6);
+    expect(LEAD_FORM_FIELDS).toHaveLength(7);
+  });
+});
+
+describe("ideal customer settings", () => {
+  const form = (entries: [string, string][]) => {
+    const data = new FormData();
+    for (const [k, v] of entries) data.append(k, v);
+    return idealCustomerSchema.safeParse(idealCustomerInput(data));
+  };
+
+  it("splits lists on commas and lines, trims and drops repeats", () => {
+    const parsed = form([
+      ["industries", " Logistics,dental clinics\nLOGISTICS ,, "],
+      ["regions", "Spain"],
+      ["companySizes", "51-200"],
+      ["companySizes", "1-10"],
+      ["notes", "  Uses a CRM  "],
+    ]);
+    expect(parsed.success && parsed.data).toEqual({
+      industries: ["Logistics", "dental clinics"],
+      regions: ["Spain"],
+      companySizes: ["1-10", "51-200"],
+      notes: "Uses a CRM",
+    });
+  });
+
+  it("accepts an empty profile", () => {
+    expect(form([]).success).toBe(true);
+  });
+
+  it("refuses unknown sizes, too many items and long notes", () => {
+    expect(form([["companySizes", "huge"]]).success).toBe(false);
+    const many = Array.from({ length: ICP_LIMITS.items + 1 }, (_, i) => `Sector ${i}`).join(",");
+    expect(form([["industries", many]]).success).toBe(false);
+    expect(form([["notes", "x".repeat(ICP_LIMITS.notes + 1)]]).success).toBe(false);
   });
 });

@@ -6,11 +6,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   LEAD_FORM_FIELD_META,
   LEAD_FORM_HEIGHT_MESSAGE,
   LEAD_FORM_HONEYPOT,
+  LEAD_FORM_URGENCY_OPTIONS,
   type LeadFormField,
   type LeadFormSubmitResult,
   type LeadFormTheme,
@@ -180,7 +188,25 @@ export function PublicLeadForm({
                       <span className="font-normal text-muted-foreground">(optional)</span>
                     )}
                   </Label>
-                  {meta.type === "textarea" ? (
+                  {meta.type === "select" ? (
+                    <Select name={name}>
+                      <SelectTrigger
+                        id={inputId}
+                        className="w-full"
+                        aria-invalid={shared["aria-invalid"]}
+                        aria-describedby={shared["aria-describedby"]}
+                      >
+                        <SelectValue placeholder="Choose one" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {LEAD_FORM_URGENCY_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : meta.type === "textarea" ? (
                     <Textarea {...shared} rows={4} />
                   ) : (
                     <Input {...shared} type={meta.type} />

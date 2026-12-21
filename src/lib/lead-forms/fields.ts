@@ -10,6 +10,7 @@ export const LEAD_FORM_FIELDS = [
   "website",
   "phone",
   "budget",
+  "urgency",
   "message",
 ] as const;
 export type LeadFormField = (typeof LEAD_FORM_FIELDS)[number];
@@ -27,10 +28,20 @@ export const LEAD_FORM_LIMITS = {
 
 type FieldMeta = {
   label: string;
-  type: "text" | "email" | "tel" | "url" | "textarea";
+  type: "text" | "email" | "tel" | "url" | "textarea" | "select";
   autoComplete: string;
   maxLength: number;
 };
+
+/**
+ * Answers to "When do you want to start?", stored as the lead's urgency
+ * (validation/lead.ts URGENCIES). Not answering leaves it unknown.
+ */
+export const LEAD_FORM_URGENCY_OPTIONS = [
+  { value: "high", label: "As soon as possible" },
+  { value: "medium", label: "In the next few months" },
+  { value: "low", label: "Just exploring" },
+] as const;
 
 /** Every input of the public form, the two required ones first. */
 export const LEAD_FORM_FIELD_META: Record<"full_name" | "email" | LeadFormField, FieldMeta> = {
@@ -46,6 +57,12 @@ export const LEAD_FORM_FIELD_META: Record<"full_name" | "email" | LeadFormField,
   website: { label: "Company website", type: "url", autoComplete: "url", maxLength: 2048 },
   phone: { label: "Phone", type: "tel", autoComplete: "tel", maxLength: 40 },
   budget: { label: "Budget", type: "text", autoComplete: "off", maxLength: 500 },
+  urgency: {
+    label: "When do you want to start?",
+    type: "select",
+    autoComplete: "off",
+    maxLength: 10,
+  },
   message: { label: "How can we help?", type: "textarea", autoComplete: "off", maxLength: 10_000 },
 };
 

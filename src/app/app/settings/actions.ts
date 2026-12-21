@@ -15,6 +15,8 @@ import { renameWorkspace } from "@/services/workspace/workspaces";
 import { updateEmailSettings } from "@/services/email/drafts";
 import { revealLeadWebhookKey } from "@/services/ingestion/webhook-settings";
 import { leadFormSettingsInput, leadFormSettingsSchema } from "@/lib/validation/lead-form";
+import { idealCustomerInput, idealCustomerSchema } from "@/lib/validation/icp";
+import { updateIdealCustomer } from "@/services/workspace/icp";
 import { createLeadForm, rotateLeadFormKey, updateLeadForm } from "@/services/lead-forms/settings";
 
 export async function updateProfileAction(_: FormState, formData: FormData): Promise<FormState> {
@@ -121,5 +123,33 @@ export async function rotateLeadFormKeyAction(): Promise<SimpleResult> {
   return {
     status: "success",
     message: "New address created. Paste the new code on your site.",
+  };
+}
+
+export async function updateIdealCustomerAction(
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const input = idealCustomerInput(formData);
+  const values = { industries: input.industries, regions: input.regions, notes: input.notes };
+  const parsed = idealCustomerSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", fieldErrors: fieldErrorsOf(parsed.error), values };
+  }
+  try {
+    await updateIdealCustomer(await requireMember("workspace.manage"), parsed.data);
+  } catch (error) {
+    return { status: "error", message: userMessage(error), values };
+  }
+  refresh();
+  return {
+    status: "success",
+    message:
+      "Ideal customer saved. New qualifications use it; re-qualify a lead to update its score.",
+    values: {
+      industries: parsed.data.industries.join(", "),
+      regions: parsed.data.regions.join(", "),
+      notes: parsed.data.notes,
+    },
   };
 }

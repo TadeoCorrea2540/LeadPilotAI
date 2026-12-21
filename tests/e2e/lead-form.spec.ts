@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { deleteDemoWorkspaces, enterDemo } from "./support";
+import { deleteDemoWorkspaces, enterDemo, localAdmin } from "./support";
 
 const workspaces: string[] = [];
 test.afterAll(() => deleteDemoWorkspaces(workspaces));
@@ -43,6 +43,7 @@ test("website form: an admin sets it up, a visitor sends it, the lead arrives", 
   const { card, url } = await createForm(page);
 
   await card.getByRole("checkbox", { name: "Job title" }).click();
+  await card.getByRole("checkbox", { name: "When do you want to start?" }).click();
   await card.getByLabel("Title", { exact: true }).fill("Talk to Northlight");
   await card.getByRole("button", { name: "Save website form" }).click();
   await expect(card.getByText("Website form saved.")).toBeVisible();
@@ -55,12 +56,23 @@ test("website form: an admin sets it up, a visitor sends it, the lead arrives", 
   const tag = randomUUID().slice(0, 8);
   await fillAndSend(visitor, "Ines Visitor", `ines.${tag}@riverbend.example`);
   await visitor.getByLabel(/^Job title/).fill("Head of Sales");
+  await visitor.getByRole("combobox", { name: /^When do you want to start/ }).click();
+  await visitor.getByRole("option", { name: "As soon as possible" }).click();
   await visitor.waitForTimeout(2_100);
   await visitor.getByRole("button", { name: "Send message" }).click();
   await expect(visitor.getByRole("heading", { name: "Message sent" })).toBeFocused();
 
   await page.goto("/app/leads");
   await expect(page.getByRole("link", { name: "Ines Visitor" })).toBeVisible();
+  const admin = localAdmin();
+  if (admin) {
+    const { data } = await admin
+      .from("leads")
+      .select("urgency, job_title")
+      .eq("email_normalized", `ines.${tag}@riverbend.example`)
+      .single();
+    expect(data).toEqual({ urgency: "high", job_title: "Head of Sales" });
+  }
 
   // A new address retires the old link.
   await page.goto("/app/settings");
@@ -113,4 +125,24 @@ test("website form: only the form page may be framed", async ({ request }) => {
   const app = (await request.get("/sign-in")).headers();
   expect(app["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(app["x-frame-options"]).toBe("DENY");
+});
+
+test("ideal customer: an admin describes who they sell to, and it stays saved", async ({
+  page,
+}) => {
+  workspaces.push(await enterDemo(page));
+  await page.goto("/app/settings");
+  const card = page.getByTestId("ideal-customer-card");
+  await expect(card.getByRole("heading", { name: "Ideal customer" })).toBeVisible();
+  await card.getByLabel(/^Industries/).fill("Logistics, dental clinics, logistics");
+  await card.getByLabel(/^Regions/).fill("Spain\nPortugal");
+  const size = card.getByRole("checkbox", { name: "51-200" });
+  if ((await size.getAttribute("aria-checked")) !== "true") await size.click();
+  await card.getByRole("button", { name: "Save ideal customer" }).click();
+  await expect(card.getByText("Ideal customer saved.")).toBeVisible();
+
+  await page.reload();
+  await expect(card.getByLabel(/^Industries/)).toHaveValue("Logistics, dental clinics");
+  await expect(card.getByLabel(/^Regions/)).toHaveValue("Spain, Portugal");
+  await expect(card.getByRole("checkbox", { name: "51-200" })).toBeChecked();
 });

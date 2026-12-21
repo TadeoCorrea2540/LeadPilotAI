@@ -236,6 +236,36 @@ describe("a visitor sends the form", () => {
     });
   });
 
+  it("asks when they want to start, and keeps the answer as the lead's urgency", async () => {
+    await admin
+      .from("lead_forms")
+      .update({ fields: ["company_name", "urgency", "message"] })
+      .eq("workspace_id", ws);
+    const outcome = await send({
+      full_name: "Tomas Vidal",
+      email: "tomas@quayside.example",
+      urgency: "high",
+    });
+    expect(outcome.result).toEqual({ status: "sent" });
+    const { data } = await admin
+      .from("leads")
+      .select("urgency")
+      .eq("workspace_id", ws)
+      .eq("email_normalized", "tomas@quayside.example")
+      .single();
+    expect(data?.urgency).toBe("high");
+
+    const unknownAnswer = await send({
+      full_name: "Tomas Vidal",
+      email: "tomas2@quayside.example",
+      urgency: "yesterday",
+    });
+    expect(unknownAnswer).toMatchObject({
+      status: 422,
+      result: { error: "invalid", fields: { urgency: expect.any(String) } },
+    });
+  });
+
   it("refuses unknown, retired and turned-off forms", async () => {
     expect(
       (await send({ full_name: "A", email: "a@x.example" }, { publicKey: "0".repeat(32) })).status,
