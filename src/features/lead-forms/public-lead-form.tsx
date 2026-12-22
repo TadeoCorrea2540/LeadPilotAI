@@ -209,7 +209,12 @@ export function PublicLeadForm({
                   ) : meta.type === "textarea" ? (
                     <Textarea {...shared} rows={4} />
                   ) : (
-                    <Input {...shared} type={meta.type} />
+                    <Input
+                      {...shared}
+                      {...(meta.type === "website"
+                        ? { type: "text", inputMode: "url" as const, spellCheck: false }
+                        : { type: meta.type })}
+                    />
                   )}
                   {problem ? (
                     <p id={errorId} className="text-sm text-destructive">

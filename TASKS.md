@@ -313,8 +313,9 @@ Added after M21 so a user can connect a site without code: Settings → Website 
 
 - [x] Settings → Ideal customer: industries, regions (comma-separated), company sizes and notes; admins edit, members read, audited. Qualification already read `workspace_settings.icp`; it only had no screen (D113)
 - [x] Website form: optional "When do you want to start?" (as soon as possible / next few months / just exploring), stored as the lead's urgency, which purchase intent uses
-- **Result:** 643 unit ✔ · 247 integration ✔ · 268 E2E ✔ (new: saving the ideal customer, a visitor answering the start-date question) · build ✔. Checked in the browser at 390 px and desktop, light and dark.
+- **Result:** 643 unit ✔ · 247 integration ✔ · 268 E2E ✔ (new: saving the ideal customer, a visitor answering the start-date question, a bare-domain website) · build ✔. Checked in the browser at 390 px and desktop, light and dark.
 - **Not covered:** existing scores do not change until the lead is qualified again.
+- [x] Found while recording the walkthrough video: the form's "Company website" was a browser URL field, so "acme.com" was refused until the visitor typed https:// (now a text field with a URL keyboard; the server already took both). The Workflows pages said "Runs in the app" even with `ORCHESTRATOR_DRIVER=n8n`; they now say "Orchestrated by n8n" for B–G (D114)
 
 ### M22. Portfolio materials
 

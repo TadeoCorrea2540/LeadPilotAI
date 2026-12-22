@@ -28,7 +28,11 @@ export const LEAD_FORM_LIMITS = {
 
 type FieldMeta = {
   label: string;
-  type: "text" | "email" | "tel" | "url" | "textarea" | "select";
+  /**
+   * "website" is a text field with a URL keyboard, not type="url": browsers reject
+   * "acme.com" without https://, and people type the bare domain (the server takes both).
+   */
+  type: "text" | "email" | "tel" | "website" | "textarea" | "select";
   autoComplete: string;
   maxLength: number;
 };
@@ -54,7 +58,7 @@ export const LEAD_FORM_FIELD_META: Record<"full_name" | "email" | LeadFormField,
     maxLength: 200,
   },
   company_name: { label: "Company", type: "text", autoComplete: "organization", maxLength: 200 },
-  website: { label: "Company website", type: "url", autoComplete: "url", maxLength: 2048 },
+  website: { label: "Company website", type: "website", autoComplete: "url", maxLength: 2048 },
   phone: { label: "Phone", type: "tel", autoComplete: "tel", maxLength: 40 },
   budget: { label: "Budget", type: "text", autoComplete: "off", maxLength: 500 },
   urgency: {

@@ -41,8 +41,15 @@ import { JOB_STATE, JOB_TYPE_LABEL, TRIGGER_LABEL, runStatus } from "@/features/
 import { RecoveryActions } from "@/features/workflows/recovery-actions";
 import { WorkflowDiagram } from "@/features/workflows/workflow-diagram";
 import { requireMember } from "@/lib/auth/session";
+import { serverEnv } from "@/lib/env/server";
 import { recordId } from "@/lib/validation/ids";
-import { WORKFLOWS, isWorkflowKey, stepLabel, workflowOf } from "@/lib/workflows/catalog";
+import {
+  WORKFLOWS,
+  isWorkflowKey,
+  orchestratedByN8n,
+  stepLabel,
+  workflowOf,
+} from "@/lib/workflows/catalog";
 import { formatDuration, nodeStates } from "@/lib/workflows/stats";
 import { cn } from "@/lib/utils";
 import { listRecoveryQueue, type RecoveryItem } from "@/services/recovery/queue";
@@ -102,7 +109,11 @@ async function WorkflowView({ params, searchParams }: Props) {
             <>
               {ctx.isDemo ? <Badge variant="simulated">Demo data</Badge> : null}
               {impl.kind === "app" ? (
-                <Badge variant="outline">Runs in the app</Badge>
+                <Badge variant="outline">
+                  {orchestratedByN8n(workflow, serverEnv().ORCHESTRATOR_DRIVER)
+                    ? "Orchestrated by n8n"
+                    : "Runs in the app"}
+                </Badge>
               ) : (
                 <Badge variant="neutral">Planned · {impl.milestone}</Badge>
               )}

@@ -74,6 +74,23 @@ export type WorkflowDefinition = {
   nodes: WorkflowNode[];
 };
 
+/**
+ * Whether n8n runs this workflow under the given ORCHESTRATOR_DRIVER. Lead
+ * ingestion (A) always runs in the app: its n8n workflow is only an optional
+ * front door for senders that post to n8n first.
+ */
+export function orchestratedByN8n(
+  workflow: Pick<WorkflowDefinition, "key" | "implementation" | "n8nFile">,
+  driver: "inline" | "n8n",
+): boolean {
+  return (
+    driver === "n8n" &&
+    workflow.implementation.kind === "app" &&
+    workflow.n8nFile !== undefined &&
+    workflow.key !== "lead_ingestion"
+  );
+}
+
 export const CATEGORY_STEP_TYPE: Record<NodeCategory, StepType> = {
   trigger: "trigger",
   ai: "ai",

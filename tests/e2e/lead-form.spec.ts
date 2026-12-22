@@ -31,7 +31,7 @@ async function fillAndSend(
 ) {
   await form.getByLabel("Full name").fill(name);
   await form.getByLabel("Work email").fill(email);
-  await form.getByLabel(/^Company/).fill("Riverbend Analytics");
+  await form.getByLabel(/^Company(?! website)/).fill("Riverbend Analytics");
   await form.getByLabel(/^How can we help/).fill("Can we book a demo this month?");
 }
 
@@ -44,6 +44,7 @@ test("website form: an admin sets it up, a visitor sends it, the lead arrives", 
 
   await card.getByRole("checkbox", { name: "Job title" }).click();
   await card.getByRole("checkbox", { name: "When do you want to start?" }).click();
+  await card.getByRole("checkbox", { name: "Company website" }).click();
   await card.getByLabel("Title", { exact: true }).fill("Talk to Northlight");
   await card.getByRole("button", { name: "Save website form" }).click();
   await expect(card.getByText("Website form saved.")).toBeVisible();
@@ -56,6 +57,8 @@ test("website form: an admin sets it up, a visitor sends it, the lead arrives", 
   const tag = randomUUID().slice(0, 8);
   await fillAndSend(visitor, "Ines Visitor", `ines.${tag}@riverbend.example`);
   await visitor.getByLabel(/^Job title/).fill("Head of Sales");
+  // People type the bare domain; the browser must not demand https://.
+  await visitor.getByLabel(/^Company website/).fill("riverbend.example");
   await visitor.getByRole("combobox", { name: /^When do you want to start/ }).click();
   await visitor.getByRole("option", { name: "As soon as possible" }).click();
   await visitor.waitForTimeout(2_100);
@@ -68,10 +71,14 @@ test("website form: an admin sets it up, a visitor sends it, the lead arrives", 
   if (admin) {
     const { data } = await admin
       .from("leads")
-      .select("urgency, job_title")
+      .select("urgency, job_title, companies(domain)")
       .eq("email_normalized", `ines.${tag}@riverbend.example`)
       .single();
-    expect(data).toEqual({ urgency: "high", job_title: "Head of Sales" });
+    expect(data).toEqual({
+      urgency: "high",
+      job_title: "Head of Sales",
+      companies: { domain: "riverbend.example" },
+    });
   }
 
   // A new address retires the old link.

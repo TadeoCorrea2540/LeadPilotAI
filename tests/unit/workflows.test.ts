@@ -6,11 +6,13 @@ import {
   WORKFLOWS,
   WORKFLOW_KEYS,
   isWorkflowKey,
+  orchestratedByN8n,
   stepLabel,
   stepTypeOf,
   workflowName,
   workflowOf,
 } from "@/lib/workflows/catalog";
+import { N8N_JOB_WEBHOOKS } from "@/lib/integrations/n8n/paths";
 import { columnsFor, NODE_WIDTH, serpentine } from "@/lib/workflows/layout";
 import { formatDuration, nodeStates, stepStats, summarizeRuns } from "@/lib/workflows/stats";
 
@@ -130,6 +132,15 @@ describe("workflow catalog", () => {
       workflowOf("email_generation")!.nodes.find((n) => n.id === "save_draft")!.label,
     );
     expect(stepLabel("email_generation", "mystery_step")).toBe("Mystery step");
+  });
+});
+
+describe("which engine runs a workflow", () => {
+  it("names n8n for every job workflow when the driver is n8n, never for lead ingestion", () => {
+    const viaN8n = WORKFLOWS.filter((w) => orchestratedByN8n(w, "n8n")).map((w) => w.key);
+    expect(viaN8n).toEqual(WORKFLOWS.filter((w) => w.key !== "lead_ingestion").map((w) => w.key));
+    expect(viaN8n).toHaveLength(Object.keys(N8N_JOB_WEBHOOKS).length);
+    expect(WORKFLOWS.some((w) => orchestratedByN8n(w, "inline"))).toBe(false);
   });
 });
 

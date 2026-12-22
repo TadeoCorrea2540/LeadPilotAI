@@ -2,7 +2,7 @@ import { ICP_LIMITS } from "@/lib/leads/icp";
 import { idealCustomerInput, idealCustomerSchema } from "@/lib/validation/icp";
 import { describe, expect, it } from "vitest";
 import { leadFormEmbedCode, leadFormUrl } from "@/lib/lead-forms/embed";
-import { LEAD_FORM_FIELDS } from "@/lib/lead-forms/fields";
+import { LEAD_FORM_FIELD_META, LEAD_FORM_FIELDS } from "@/lib/lead-forms/fields";
 import {
   issueLeadFormToken,
   LEAD_FORM_MAX_AGE_SECONDS,
@@ -147,5 +147,12 @@ describe("ideal customer settings", () => {
     const many = Array.from({ length: ICP_LIMITS.items + 1 }, (_, i) => `Sector ${i}`).join(",");
     expect(form([["industries", many]]).success).toBe(false);
     expect(form([["notes", "x".repeat(ICP_LIMITS.notes + 1)]]).success).toBe(false);
+  });
+});
+
+describe("public form fields", () => {
+  it("takes a bare domain for the website: no browser URL check", () => {
+    expect(LEAD_FORM_FIELD_META.website.type).toBe("website");
+    expect(Object.values(LEAD_FORM_FIELD_META).map((m) => m.type)).not.toContain("url");
   });
 });

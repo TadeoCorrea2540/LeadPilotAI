@@ -11,6 +11,8 @@ import { CategoryLegend } from "@/features/workflows/category-legend";
 import { percent } from "@/features/workflows/format";
 import { runStatus } from "@/features/workflows/status";
 import { requireMember } from "@/lib/auth/session";
+import { serverEnv } from "@/lib/env/server";
+import { orchestratedByN8n } from "@/lib/workflows/catalog";
 import { formatDuration } from "@/lib/workflows/stats";
 import { cn } from "@/lib/utils";
 import {
@@ -98,7 +100,11 @@ function WorkflowCard({ item }: { item: WorkflowOverviewItem }) {
             <h2 className="min-w-0 text-base leading-snug font-semibold">{workflow.name}</h2>
           </div>
           {impl.kind === "app" ? (
-            <Badge variant="outline">Runs in the app</Badge>
+            <Badge variant="outline">
+              {orchestratedByN8n(workflow, serverEnv().ORCHESTRATOR_DRIVER)
+                ? "Orchestrated by n8n"
+                : "Runs in the app"}
+            </Badge>
           ) : (
             <Badge variant="neutral">Planned · {impl.milestone}</Badge>
           )}
