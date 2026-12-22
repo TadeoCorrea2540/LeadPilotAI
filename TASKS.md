@@ -341,8 +341,11 @@ Until now every AI result came from fixtures. This ran the real jobs and the age
 - [x] Hosted Supabase project (free plan, us-east-1): 19 migrations and the demo template applied; sign-in settings kept as code in `deploy/supabase/config.jsonc` (D117)
 - [x] Checked on the hosted project with temporary accounts, since deleted: two registered users and a signed-out visitor could not read or change each other's data (26 tenant tables), a demo visitor got its 51 sample leads, a weak password was refused. Supabase's advisors report no errors; the warnings are the RPC layer, by design
 - [ ] Site address and redirect URL (needs the domain), SMTP provider for confirmation and reset emails; test a real sign-up, including opening the link on another device
-- [ ] Delete my account (and its workspaces); privacy page
-- **Not covered:** the app has not run against the hosted project yet. The free plan pauses after a week without activity and has no backups.
+- [x] Settings → Delete account: asks for the password, lists the workspaces, then deletes the account and every workspace only that person owns in one transaction; refuses while a workspace has other members and no other owner (D118)
+- [x] `/privacy`: what is stored, who processes it, cookies, deletion; linked from the footer, sign-up and Settings. Contact address from `PRIVACY_CONTACT_EMAIL`, or the repository
+- [x] Found while testing: the red button was below AA contrast (3.96:1 light) everywhere it is used; now 5.31:1. The workspace button of a real account was announced with a stray initial
+- [ ] Apply `20261222220336_delete_account.sql` to the hosted project (needs the user's OK)
+- **Not covered:** the privacy text is plain-language, not legal advice, and has not been reviewed by a lawyer. There is no self-service data export. The app has not run against the hosted project yet. The free plan pauses after a week without activity and has no backups.
 
 ### M22. Portfolio materials
 

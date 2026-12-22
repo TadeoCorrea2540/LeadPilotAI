@@ -54,10 +54,10 @@ export function WorkspaceSwitcher({
           ) : (
             <span
               aria-hidden
-              className="flex size-5 items-center justify-center rounded-sm bg-primary text-[10px] font-semibold text-primary-foreground"
-            >
-              {current.name.charAt(0).toUpperCase()}
-            </span>
+              // Drawn with CSS: as text it would count as part of the button's visible label.
+              data-initial={current.name.charAt(0).toUpperCase()}
+              className="flex size-5 items-center justify-center rounded-sm bg-primary text-[10px] font-semibold text-primary-foreground before:content-[attr(data-initial)]"
+            />
           )}
           <span className="hidden truncate text-sm font-medium sm:inline">{current.name}</span>
           <ChevronsUpDown className="size-3.5 text-muted-foreground" aria-hidden />

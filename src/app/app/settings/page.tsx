@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,8 @@ import {
   ProfileForm,
   WorkspaceNameForm,
 } from "@/features/settings/settings-forms";
-import { requireMember } from "@/lib/auth/session";
+import { DeleteAccount } from "@/features/settings/delete-account";
+import { listMyWorkspaces, requireMember } from "@/lib/auth/session";
 import { ROLE_LABELS, isRole } from "@/lib/auth/permissions";
 import { getEmailSettings } from "@/services/email/drafts";
 import { IdealCustomerForm } from "@/features/settings/ideal-customer-form";
@@ -22,6 +24,7 @@ import { CreateLeadForm, LeadFormSettings } from "@/features/settings/lead-form-
 import { getLeadForm, leadFormsConfigured } from "@/services/lead-forms/settings";
 import {
   createLeadFormAction,
+  deleteAccountAction,
   renameWorkspaceAction,
   rotateLeadFormKeyAction,
   updateLeadFormAction,
@@ -46,12 +49,13 @@ export default function SettingsPage() {
 
 async function SettingsContent() {
   const ctx = await requireMember("viewer");
-  const [profile, members, email, leadForm, icp] = await Promise.all([
+  const [profile, members, email, leadForm, icp, workspaces] = await Promise.all([
     getProfile(ctx),
     listMembers(ctx),
     getEmailSettings(ctx),
     getLeadForm(ctx),
     getIdealCustomer(ctx),
+    listMyWorkspaces(),
   ]);
   const canManage = ctx.can("workspace.manage");
   const webhook = getLeadWebhookInfo(ctx);
@@ -220,6 +224,29 @@ async function SettingsContent() {
           </ul>
         </CardContent>
       </Card>
+
+      {ctx.user.isAnonymous ? null : (
+        <Card data-testid="delete-account-card">
+          <CardHeader>
+            <CardTitle>
+              <h2>Delete account</h2>
+            </CardTitle>
+            <CardDescription>
+              Permanently deletes your account and the workspaces only you own, with their leads,
+              emails, meetings and activity. This can&apos;t be undone.{" "}
+              <Link href="/privacy" className="underline underline-offset-3 hover:text-foreground">
+                How your data is handled
+              </Link>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DeleteAccount
+              action={deleteAccountAction}
+              workspaces={workspaces.filter((w) => w.role === "owner").map((w) => w.name)}
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

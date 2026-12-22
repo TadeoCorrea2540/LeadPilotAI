@@ -41,5 +41,6 @@ async function SignInFormWithParams({ searchParams }: Pick<PageProps<"/sign-in">
   const params = await searchParams;
   const next = safeNextPath(typeof params.next === "string" ? params.next : null);
   const notice = typeof params.error === "string" ? NOTICES[params.error] : undefined;
-  return <SignInForm action={signInAction} next={next} notice={notice} />;
+  const done = params.account === "deleted" ? "Your account and its data were deleted." : undefined;
+  return <SignInForm action={signInAction} next={next} notice={notice} done={done} />;
 }

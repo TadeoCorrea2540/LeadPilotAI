@@ -1935,6 +1935,7 @@ export type Database = {
         Returns: Json;
       };
       create_workspace: { Args: { p_name: string }; Returns: string };
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: number };
       demo_remap: { Args: { old_id: string; ws: string }; Returns: string };
       dismiss_job: { Args: { p_job_id: string }; Returns: undefined };
       edit_email_draft: {

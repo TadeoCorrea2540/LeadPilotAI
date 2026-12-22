@@ -20,7 +20,10 @@ const COLUMNS = [
   },
   {
     title: "Project",
-    links: [{ label: "Source code", href: SOURCE_URL, external: true }],
+    links: [
+      { label: "Privacy", href: "/privacy" },
+      { label: "Source code", href: SOURCE_URL, external: true },
+    ],
   },
 ] as const;
 

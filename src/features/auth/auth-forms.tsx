@@ -11,15 +11,20 @@ export function SignInForm({
   action,
   next,
   notice,
+  done,
 }: {
   action: Action;
   next: string;
+  /** A problem that brought the person here (an expired link). */
   notice?: string;
+  /** Something that just finished. */
+  done?: string;
 }) {
   const [state, formAction] = useActionState(action, initialFormState);
   return (
     <form action={formAction} className="grid gap-4" noValidate>
       <input type="hidden" name="next" value={next} />
+      {state.status === "idle" && done ? <FormMessage status="success" message={done} /> : null}
       <FormMessage
         status={state.status === "idle" && notice ? "error" : state.status}
         message={state.message ?? notice}

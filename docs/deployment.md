@@ -79,14 +79,15 @@ integration simulated and labeled so. Add providers later, one at a time (step 6
 2. Set the function region next to the Supabase region: every page makes several database calls.
 3. Add the environment variables **for Production only**:
 
-   | Variable                               | Value                                                              |
-   | -------------------------------------- | ------------------------------------------------------------------ |
-   | `NEXT_PUBLIC_SITE_URL`                 | `https://YOUR_DOMAIN`, no trailing slash                           |
-   | `NEXT_PUBLIC_SUPABASE_URL`             | Project URL                                                        |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key                                                    |
-   | `SUPABASE_SECRET_KEY`                  | Secret key. Mark it sensitive; it bypasses Row Level Security      |
-   | `CRON_SECRET`                          | `openssl rand -hex 32`                                             |
-   | `LEAD_WEBHOOK_SECRET`                  | `openssl rand -hex 32`, only if leads will arrive through webhooks |
+   | Variable                               | Value                                                                                           |
+   | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_SITE_URL`                 | `https://YOUR_DOMAIN`, no trailing slash                                                        |
+   | `PRIVACY_CONTACT_EMAIL`                | Optional: public address shown on `/privacy`. Read at build time, so redeploy after changing it |
+   | `NEXT_PUBLIC_SUPABASE_URL`             | Project URL                                                                                     |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key                                                                                 |
+   | `SUPABASE_SECRET_KEY`                  | Secret key. Mark it sensitive; it bypasses Row Level Security                                   |
+   | `CRON_SECRET`                          | `openssl rand -hex 32`                                                                          |
+   | `LEAD_WEBHOOK_SECRET`                  | `openssl rand -hex 32`, only if leads will arrive through webhooks                              |
 
    Everything else has a safe default: sample AI, simulated email, calendar and CRM. The full list with
    explanations is in [`.env.example`](../.env.example).
@@ -201,6 +202,8 @@ After:
 - [ ] Integrations shows no provider as Connected that you didn't configure
 - [ ] `/api/internal/cron/jobs` answers 401 without the secret, and 200 in the scheduler's log
 - [ ] A signed-out visit to `/app` goes to sign-in
+- [ ] `/privacy` is true for this deployment: region, hosting provider, connections turned on
+- [ ] A test account can delete itself in Settings
 - [ ] Supabase's Security Advisor has no errors
 
 ## When something goes wrong

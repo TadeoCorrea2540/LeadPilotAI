@@ -98,6 +98,9 @@ export const serverEnvSchema = z.object({
   // domain is in EMAIL_ALLOWED_RECIPIENT_DOMAINS.
   CALENDAR_SYNC: choice(["simulated", "google"], "simulated"),
 
+  // Address shown on /privacy for data questions. Unset: the page points to the repository.
+  PRIVACY_CONTACT_EMAIL: optionalString.pipe(z.email().optional()),
+
   // Demo mode
   DEMO_ALLOW_LIVE_AI: bool(false),
   DEMO_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),

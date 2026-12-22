@@ -23,6 +23,10 @@ export const signUpSchema = z.object({
   password: passwordSchema,
 });
 
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, "Enter your password.").max(72),
+});
+
 export const forgotPasswordSchema = z.object({ email: emailSchema });
 
 export const resetPasswordSchema = z

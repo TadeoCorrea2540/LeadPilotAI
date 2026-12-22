@@ -21,6 +21,12 @@ export default function SignUpPage() {
       }
     >
       <SignUpForm action={signUpAction} />
+      <p className="mt-4 text-xs text-muted-foreground">
+        What we store and how to delete it:{" "}
+        <Link href="/privacy" className="underline underline-offset-3 hover:text-foreground">
+          Privacy
+        </Link>
+      </p>
     </AuthCard>
   );
 }

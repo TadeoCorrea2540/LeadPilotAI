@@ -1,15 +1,20 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { requireMember } from "@/lib/auth/session";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { ACTIVE_WORKSPACE_COOKIE, requireMember, requireUser } from "@/lib/auth/session";
 import { userMessage } from "@/lib/db/errors";
 import {
+  deleteAccountSchema,
   displayNameSchema,
   emailSettingsSchema,
   fieldErrorsOf,
   workspaceNameSchema,
 } from "@/lib/validation/auth";
 import type { FormState } from "@/lib/validation/form-state";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { WrongPasswordError, deleteAccount } from "@/services/account/delete";
 import { updateDisplayName } from "@/services/workspace/profile";
 import { renameWorkspace } from "@/services/workspace/workspaces";
 import { updateEmailSettings } from "@/services/email/drafts";
@@ -32,6 +37,22 @@ export async function updateProfileAction(_: FormState, formData: FormData): Pro
   }
   refresh();
   return { status: "success", message: "Profile saved.", values };
+}
+
+export async function deleteAccountAction(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = deleteAccountSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error) };
+  try {
+    await deleteAccount(await requireUser(), parsed.data.password);
+  } catch (error) {
+    if (error instanceof WrongPasswordError)
+      return { status: "error", fieldErrors: { password: [error.message] } };
+    return { status: "error", message: userMessage(error) };
+  }
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signOut({ scope: "local" });
+  (await cookies()).delete(ACTIVE_WORKSPACE_COOKIE);
+  redirect("/sign-in?account=deleted");
 }
 
 export async function renameWorkspaceAction(_: FormState, formData: FormData): Promise<FormState> {

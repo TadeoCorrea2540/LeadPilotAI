@@ -50,7 +50,14 @@ async function checkPage(page: Page, path: string) {
 for (const theme of ["light", "dark"] as const) {
   test(`public pages pass axe (${theme})`, async ({ page }) => {
     await useTheme(page, theme);
-    for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/demo", "/no-such-page"]) {
+    for (const path of [
+      "/sign-in",
+      "/sign-up",
+      "/forgot-password",
+      "/demo",
+      "/privacy",
+      "/no-such-page",
+    ]) {
       await checkPage(page, path);
     }
   });
