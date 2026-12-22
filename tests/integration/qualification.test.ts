@@ -210,7 +210,7 @@ describe("qualification job", () => {
       .single();
     expect(assessment).toMatchObject({
       kind: "ai",
-      prompt_version: "qualify/v1",
+      prompt_version: "qualify/v2",
       provider: "fixture",
       is_simulated: true,
       created_by: operator.id,

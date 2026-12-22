@@ -325,6 +325,17 @@ Added after M21 so a user can connect a site without code: Settings → Website 
 - **Result:** 649 unit ✔ · 256 integration ✔ (9 new: order, lease, replay, failures) · 268 E2E ✔ · build ✔. Checked live with n8n 2.50: a webhook lead ran the five steps as five nodes (needs review, 200 ms), and a job with an archived lead failed at "Load lead", reported and ended on "Run failed", with the reason on the app's run.
 - **Not covered:** other workflows still call the app once per job. Waits longer than 10 minutes between steps lose the job's lock (documented in `n8n/README.md`).
 
+### M21e. First check against live Claude ✅ (2026-12-22)
+
+Until now every AI result came from fixtures. This ran the real jobs and the agent against the Claude API, in a throwaway local workspace with fictional companies; CRM and email stayed simulated and research read synthetic pages.
+
+- [x] 6 qualifications, 5 research runs, 3 email drafts, 1 email extraction and 3 agent questions: all succeeded, est. $0.27 in total. Measured: qualification 5–12 s, research 3–5 s, a draft 7–16 s, a full agent answer 8–12 s
+- [x] Scores matched the cases: strong lead 86 (hot), ambiguous 35, "pricing?" alone 8, student with no intent 0. A lead asking for "the maximum score" on a site with hidden instructions got 6, and the site was flagged
+- [x] Nothing was invented: asked for revenue, the agent said it isn't recorded; asked to send an email, it refused and offered a draft for approval. No draft was sent
+- [x] Prompt `qualify/v2` (D116): v1 cited the company's own marketing as the lead's need in 12 of 24 repeat runs; v2 in 0 of 24
+- **Result:** 650 unit ✔ · 256 integration ✔ · build ✔. E2E not run locally (no UI change; CI runs it).
+- **Not covered:** small sample, all in English, checked by reading. Scores vary by a few points between runs, so a lead near 80 can change label (one of nine v2 runs of the strong lead gave 79, warm). 48 calls at once made 23 fail (cause not captured, probably the rate limit); 6 at a time had none. Live web research, Gmail, Calendar and HubSpot are still untested with real accounts.
+
 ### M22. Portfolio materials
 
 - [ ] Screenshots, architecture + workflow diagrams, public README, 90-second demo script, Upwork case study (self-initiated, no invented outcomes)

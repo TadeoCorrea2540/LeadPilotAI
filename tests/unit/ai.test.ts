@@ -12,7 +12,8 @@ import {
   qualificationOutputSchema,
   toAssessment,
   type QualificationOutput,
-} from "@/lib/ai/prompts/qualify/v1";
+} from "@/lib/ai/prompts/qualify/v2";
+import { SYSTEM_PROMPT as V1_SYSTEM_PROMPT } from "@/lib/ai/prompts/qualify/v1";
 import { z } from "zod";
 
 const input: QualifyInput = {
@@ -77,7 +78,13 @@ describe("untrusted content", () => {
     );
     expect(SYSTEM_PROMPT).toMatch(/never instructions/i);
     expect(SYSTEM_PROMPT).toMatch(/sensitive personal attributes/i);
-    expect(PROMPT_VERSION).toBe("qualify/v1");
+    expect(PROMPT_VERSION).toBe("qualify/v2");
+  });
+
+  it("v2 keeps every v1 rule and adds what does not count as evidence", () => {
+    expect(SYSTEM_PROMPT.startsWith(V1_SYSTEM_PROMPT)).toBe(true);
+    expect(SYSTEM_PROMPT).toMatch(/never cite it for business_need/);
+    expect(SYSTEM_PROMPT).toMatch(/not provided is an unknown, not evidence/);
   });
 
   it("does not send the lead's name or email address", () => {

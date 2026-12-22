@@ -14,7 +14,7 @@ import {
   toAssessment,
   type QualificationAssessment,
   type QualificationOutput,
-} from "@/lib/ai/prompts/qualify/v1";
+} from "@/lib/ai/prompts/qualify/v2";
 import { serverEnv } from "@/lib/env/server";
 import { logger } from "@/lib/logger";
 import { emailDomain } from "@/lib/leads/normalize";
