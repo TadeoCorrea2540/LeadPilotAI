@@ -336,6 +336,14 @@ Until now every AI result came from fixtures. This ran the real jobs and the age
 - **Result:** 650 unit ✔ · 256 integration ✔ · build ✔. E2E not run locally (no UI change; CI runs it).
 - **Not covered:** small sample, all in English, checked by reading. Scores vary by a few points between runs, so a lead near 80 can change label (one of nine v2 runs of the strong lead gave 79, warm). 48 calls at once made 23 fail (cause not captured, probably the rate limit); 6 at a time had none. Live web research, Gmail, Calendar and HubSpot are still untested with real accounts.
 
+### M21f. Hosted database for real accounts (in progress)
+
+- [x] Hosted Supabase project (free plan, us-east-1): 19 migrations and the demo template applied; sign-in settings kept as code in `deploy/supabase/config.jsonc` (D117)
+- [x] Checked on the hosted project with temporary accounts, since deleted: two registered users and a signed-out visitor could not read or change each other's data (26 tenant tables), a demo visitor got its 51 sample leads, a weak password was refused. Supabase's advisors report no errors; the warnings are the RPC layer, by design
+- [ ] Site address and redirect URL (needs the domain), SMTP provider for confirmation and reset emails; test a real sign-up, including opening the link on another device
+- [ ] Delete my account (and its workspaces); privacy page
+- **Not covered:** the app has not run against the hosted project yet. The free plan pauses after a week without activity and has no backups.
+
 ### M22. Portfolio materials
 
 - [ ] Screenshots, architecture + workflow diagrams, public README, 90-second demo script, Upwork case study (self-initiated, no invented outcomes)

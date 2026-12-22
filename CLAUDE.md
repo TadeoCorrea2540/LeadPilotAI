@@ -33,6 +33,8 @@ default is still 20, so run `nvm use system` or prefix `PATH=/usr/local/bin:$PAT
 - Database (Docker): `npm run db:start` → `npm run db:env` (writes local keys to `.env.local`) ·
   `npm run db:reset` (migrations + seed, local only) · `npm run db:types` after schema changes ·
   `npm run db:seed:generate` after editing `scripts/generate-demo-seed.mts` (never hand-edit `seed.sql`)
+- Hosted Supabase: name the target on every command (`--remote=<ref>`; the repo is not linked), dry-run
+  first; sign-in settings in `deploy/supabase/config.jsonc` (`config push --workdir deploy`)
 - `npx supabase migration new <name>` · `npm run test:integration` (RLS/RPC tests against local DB)
 
 ## Layering rules (do not break)

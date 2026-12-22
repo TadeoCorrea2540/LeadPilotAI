@@ -3,8 +3,8 @@
 How to put LeadPilot AI online: the app on **Vercel**, the database and sign-in on **Supabase**, and
 optionally **n8n** on its own host.
 
-> Nothing here has been deployed yet. The app, the migrations, the security headers and the scheduled
-> request in step 4 were checked locally; the hosted steps follow the providers' documentation as of
+> Step 1 has been done once on a hosted project, except the site address and email (2026-12-22). The
+> app itself is not deployed yet: the other hosted steps follow the providers' documentation as of
 > December 2026. Plans and limits change: check the linked pages before relying on them.
 
 ```
@@ -37,16 +37,24 @@ integration simulated and labeled so. Add providers later, one at a time (step 6
 
    ```bash
    npx supabase login
-   npx supabase link
-   npx supabase db push --remote --dry-run
-   npx supabase db push --remote --include-seed
+   npx supabase db push --remote=PROJECT_REF --include-seed --dry-run
+   npx supabase db push --remote=PROJECT_REF --include-seed
    ```
 
    `--include-seed` loads `supabase/seed.sql`: one template workspace with fictional data that every
    demo is copied from. It creates no users or passwords. **Without it `/demo` cannot start.** Include
    it the first time only.
 
-3. In **Authentication**:
+3. Apply the sign-in settings in [`deploy/supabase/config.jsonc`](../deploy/supabase/config.jsonc)
+   (anonymous sign-ins and their rate limit, password rules, email confirmation). Only what that file
+   declares is changed:
+
+   ```bash
+   npx supabase config diff --workdir deploy --remote=PROJECT_REF
+   npx supabase config push --workdir deploy --remote=PROJECT_REF
+   ```
+
+   What it sets, and what is left to do in **Authentication**:
 
    - **URL configuration:** site URL `https://YOUR_DOMAIN`, redirect URL `https://YOUR_DOMAIN/**`.
      Confirmation and password-reset links fail without them.
@@ -58,8 +66,8 @@ integration simulated and labeled so. Add providers later, one at a time (step 6
      own limit per visitor (`DEMO_STARTS_PER_IP_PER_HOUR`, `AUTH_ATTEMPTS_PER_IP_PER_HOUR`).
    - **SMTP:** your own provider, if people will sign up.
 
-   Don't use `supabase config push`: `config.jsonc` describes the local stack (localhost URLs, no
-   email confirmation).
+   Don't push `supabase/config.jsonc`: it describes the local stack (localhost URLs, no email
+   confirmation). Always pass `--workdir deploy`.
 
 4. From **Settings → API keys** you need the project URL, the publishable key (`sb_publishable_…`) and
    a secret key (`sb_secret_…`).

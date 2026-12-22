@@ -1,0 +1,25 @@
+{
+  // Sign-in settings of the hosted project. Only what is declared here is pushed;
+  // everything else keeps its hosted value. The local stack uses supabase/config.jsonc.
+  //   npx supabase config diff --workdir deploy --remote=<project-ref>
+  //   npx supabase config push --workdir deploy --remote=<project-ref>
+  "auth": {
+    "enable_signup": true,
+    // Each demo visitor is an anonymous user.
+    "enable_anonymous_sign_ins": true,
+    // Same rule as src/lib/validation/auth.ts.
+    "minimum_password_length": 8,
+    "password_requirements": "letters_digits",
+    "rate_limit": {
+      // Per IP and hour. Sign-ins come from the app's server, so visitors share an
+      // address here; the app applies its own limit per visitor.
+      "anonymous_users": 300,
+    },
+    "email": {
+      "enabled": true,
+      "enable_confirmations": true,
+      "double_confirm_changes": true,
+      "secure_password_change": true,
+    },
+  },
+}
