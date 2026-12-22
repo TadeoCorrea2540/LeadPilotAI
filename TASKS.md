@@ -344,7 +344,7 @@ Until now every AI result came from fixtures. This ran the real jobs and the age
 - [x] Settings → Delete account: asks for the password, lists the workspaces, then deletes the account and every workspace only that person owns in one transaction; refuses while a workspace has other members and no other owner (D118)
 - [x] `/privacy`: what is stored, who processes it, cookies, deletion; linked from the footer, sign-up and Settings. Contact address from `PRIVACY_CONTACT_EMAIL`, or the repository
 - [x] Found while testing: the red button was below AA contrast (3.96:1 light) everywhere it is used; now 5.31:1. The workspace button of a real account was announced with a stray initial
-- [ ] Apply `20261222220336_delete_account.sql` to the hosted project (needs the user's OK)
+- [x] `20261222220336_delete_account.sql` applied to the hosted project; 8 checks there with temporary accounts passed, and nothing was left behind
 - **Not covered:** the privacy text is plain-language, not legal advice, and has not been reviewed by a lawyer. There is no self-service data export. The app has not run against the hosted project yet. The free plan pauses after a week without activity and has no backups.
 
 ### M22. Portfolio materials
