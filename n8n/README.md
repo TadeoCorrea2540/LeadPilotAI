@@ -12,7 +12,7 @@ The app validates, writes, calls the AI provider and records every step as a wor
 | File                            | Workflow                      | Trigger (path under `/webhook/`)                 | Calls                                    |
 | ------------------------------- | ----------------------------- | ------------------------------------------------ | ---------------------------------------- |
 | `a-lead-ingestion.json`         | A · Lead ingestion            | `leadpilot-a-lead` (a form or tool, Header Auth) | `POST /api/webhooks/leads/{workspaceId}` |
-| `b-research-qualification.json` | B · Research & qualification  | `leadpilot-b-qualify` (signed by the app)        | `POST /api/internal/n8n/jobs/run`        |
+| `b-research-qualification.json` | B · Research & qualification  | `leadpilot-b-qualify` (signed by the app)        | `POST /api/internal/n8n/qualification/…` |
 | `c-crm-sync.json`               | C · HubSpot sync              | `leadpilot-c-crm` (signed by the app)            | `POST /api/internal/n8n/jobs/run`        |
 | `d-email-draft.json`            | D · Email draft generation    | `leadpilot-d-draft` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
 | `d2-email-delivery.json`        | D2 · Email delivery           | `leadpilot-d2-send` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
@@ -20,7 +20,8 @@ The app validates, writes, calls the AI provider and records every step as a wor
 | `f-gmail-ingestion.json`        | F · Gmail ingestion           | `leadpilot-f-gmail` (signed by the app)          | `POST /api/internal/n8n/jobs/run`        |
 | `g-error-recovery.json`         | G · Error handling & recovery | `leadpilot-g-recovery` (signed by the app)       | `POST /api/internal/n8n/jobs/run`        |
 
-G runs a recovery pass the app's job sweeper queues for a workspace with new failures; the app
+B calls the app once per step, so each step is its own node in n8n (see "Workflow B, step by step"
+below); the others call it once for the whole job. G runs a recovery pass the app's job sweeper queues for a workspace with new failures; the app
 decides what is safe to retry (never a send or a booking). C, E and F call the app like B: the HubSpot token and Google
 credentials stay in the app, never in n8n (F needs no Gmail node: the app reads the label). E runs
 only after a person confirmed the slot in the app; a create with an unclear result is never
@@ -164,9 +165,9 @@ await fetch(`${process.env.LEADPILOT_URL}/api/webhooks/leads/${process.env.WORKS
 });
 ```
 
-## Job hand-off (workflows B, D, D2)
+## Job hand-off (workflows C–G)
 
-App → n8n: `POST {N8N_WEBHOOK_BASE_URL}/leadpilot-…` with
+App → n8n (all job workflows, B included): `POST {N8N_WEBHOOK_BASE_URL}/leadpilot-…` with
 `{ "job_id", "job_type", "correlation_id" }`, signed with `APP_TO_N8N_SECRET`. n8n answers 202
 after checking the signature (401 otherwise), then calls back.
 
@@ -179,3 +180,58 @@ retry time). A job runs at most once whichever side starts it; the app's cron sw
 
 Email sends (D2) are created only by an in-app approval and are never retried on an unknown
 outcome: n8n retrying the callback returns the stored answer, it does not send again.
+
+## Workflow B, step by step
+
+B shows the qualification as five nodes, one per step, so each execution in n8n shows where the
+time went and what each step answered:
+
+```
+Qualification job → Verify signature → Signature valid? → Accept → Sign start → Start run
+  → Load lead → Company research → AI qualification → Compute score → Save assessment
+  → Goes to HubSpot? → HubSpot sync queued | Stays in LeadPilot
+(any step that still fails after its retries) → Failure details → Report failure → Run failed
+```
+
+**n8n chooses the order; the app decides whether it is valid.** The steps' logic, the AI call and
+every write stay in the app (`src/services/qualification/steps.ts`, the same code the app's own
+worker runs back to back). n8n never sees the lead's details or the research text: answers carry
+ids, statuses, the model and the score.
+
+1. **Start** — `POST /api/internal/n8n/qualification/start` with `{ "job_id", "n8n_execution_id" }`,
+   signed with `N8N_TO_APP_SECRET` (key `n8n:{execution}:{job}:start`). The app claims the job for
+   this n8n execution (`locked_by = n8n:{execution}`), opens the run and answers `{ "run_token" }`.
+   The same execution asking again gets a new token for the same run (the old one stops working);
+   any other execution gets 409 `not_queued`.
+2. **Steps** — `POST /api/internal/n8n/qualification/step` with `{ "step": "load_lead" }` (or
+   `company_research`, `ai_qualification`, `compute_score`, `save_assessment`) and
+   `Authorization: Bearer {run_token}`. Each call:
+   - checks the job is still running and locked to this execution, and renews the lock (409
+     `lease_lost` otherwise);
+   - runs one step at a time per run (409 `busy` while another is running);
+   - refuses a step whose inputs don't exist yet (409 `out_of_order`, with `needs`). Company
+     research is optional and must come before AI qualification;
+   - answers a step that already ran with its first answer (`replayed: true`): n8n's retries never
+     call the AI twice.
+
+   What the steps produce (the prepared input, the AI result, the score) is kept in
+   `n8n_step_runs`, a server-only table, until the run ends. A step that fails is recorded on the
+   run and the job is settled exactly as the app's worker would (retried, failed or stopped):
+   422 `step_failed`.
+
+3. **Save** — `save_assessment` stores the assessment, finishes the run and the job and, for a Hot
+   or Warm lead that needs no review, queues and starts workflow C. It answers
+   `crm_sync_queued`, which "Goes to HubSpot?" only follows. The run token stops working.
+4. **Report failure** — a step n8n gave up on (the app never answered) goes to
+   `{ "step": "report_failure", "failed_node" }`: the app ends the run and lets the retry policy
+   decide. It answers `nothing_to_do` when the app had already ended the run.
+
+**Run token.** 32 random bytes from the app; only its SHA-256 is stored. It works only for this
+job, only while this n8n execution holds it, and only until the run ends, so seeing it in n8n's
+execution history after the fact gives nothing.
+
+**Changing the workflow in n8n.** Add nodes after "Save assessment" or on "HubSpot sync queued" (a
+team message, a sheet) freely. Between steps keep additions short: the job's lock lasts 10
+minutes from the last step, after which the app's sweep takes the job back and a later run
+starts over. Removing "Company research" scores with what is already known. Reordering steps
+fails loudly (`out_of_order` → "Run failed"). Don't remove "Verify signature".

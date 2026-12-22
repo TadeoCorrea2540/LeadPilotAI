@@ -81,7 +81,8 @@ Scopes: `crm.objects.contacts.read`, `crm.objects.contacts.write`, `crm.objects.
 | `N8N_WEBHOOK_BASE_URL`                   | e.g. `http://localhost:5678/webhook`                     |
 | `APP_TO_N8N_SECRET`, `N8N_TO_APP_SECRET` | HMAC keys (32+ characters) shared with n8n's credentials |
 
-Workflow import and the signed contract: [`n8n/README.md`](../n8n/README.md). Connection test:
+Workflow import and the signed contract: [`n8n/README.md`](../n8n/README.md). Workflow B runs one
+n8n node per step (load, research, AI, score, save); the others call the app once per job. Connection test:
 `GET /healthz` on the n8n instance (the origin of `N8N_WEBHOOK_BASE_URL`), which answers 200 when
 n8n's server is reachable.
 

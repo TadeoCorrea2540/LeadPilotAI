@@ -15,7 +15,13 @@ import { gmailIngestHandler } from "@/services/ingestion/gmail";
 import { integrationTestHandler } from "@/services/integrations/integrations";
 import { qualifyLeadHandler } from "@/services/qualification/handler";
 import { recoverySweepHandler } from "@/services/recovery/recovery";
-import { PermanentJobError, type Job, type JobDeps, type JobHandler } from "./types";
+import {
+  PermanentJobError,
+  type Job,
+  type JobDeps,
+  type JobHandler,
+  type JobOutcome,
+} from "./types";
 
 type HandlerSpec = {
   run: JobHandler;
@@ -128,82 +134,106 @@ async function flagLead(db: DbClient, job: Job) {
   if (error) logger.error("job.flag_lead_failed", { code: error.code, jobId: job.id });
 }
 
+async function settle(db: DbClient, job: Job, patch: Partial<Job>) {
+  const { error } = await db
+    .from("automation_jobs")
+    .update({ ...patch, locked_at: null, locked_by: null })
+    .eq("id", job.id);
+  if (error) logger.error("job.settle_failed", { code: error.code, jobId: job.id });
+}
+
+/**
+ * Settles a job whose work finished: stores its status, tells whoever started
+ * it when the outcome asks for that, and starts the jobs it queued. Used by
+ * the worker and by n8n's step-by-step runs. Never throws.
+ */
+export async function completeJob(
+  db: DbClient,
+  job: Job,
+  outcome: JobOutcome,
+): Promise<Job["status"]> {
+  const spec = HANDLERS[job.type];
+  await settle(db, job, {
+    status: outcome.status,
+    last_error: outcome.status === "needs_review" ? (outcome.summary ?? null) : null,
+    finished_at: new Date().toISOString(),
+  });
+  if (outcome.notify) {
+    await notifyCreator(db, job, `job.${outcome.status}`, {
+      link: (spec?.link ?? leadLink)(job),
+      ...outcome.notify,
+    });
+  }
+  logger.info("job.finished", { jobId: job.id, type: job.type, status: outcome.status });
+  await startFollowUps(outcome.followUpJobIds);
+  return outcome.status;
+}
+
+/**
+ * Settles a job whose work failed. Retries are decided by the shared policy:
+ * transient failures of idempotent job types only (never sends or bookings),
+ * with jittered backoff. Otherwise the job fails (or is stopped), its lead is
+ * flagged where that applies, and whoever started it is told. Never throws.
+ */
+export async function failJob(db: DbClient, job: Job, error: unknown): Promise<Job["status"]> {
+  const spec = HANDLERS[job.type];
+  const label = spec?.label ?? job.type;
+  const permanent = error instanceof PermanentJobError;
+  const decision = decideAfterFailure({
+    type: job.type,
+    error,
+    attempts: job.attempts,
+    maxAttempts: job.max_attempts,
+  });
+  const message = (error instanceof Error ? error.message : "Job failed").slice(0, 1000);
+  logger.warn("job.failed", {
+    jobId: job.id,
+    type: job.type,
+    attempt: job.attempts,
+    decision: decision.action,
+    reason: decision.reason,
+  });
+
+  if (decision.action === "retry") {
+    await settle(db, job, {
+      status: "queued",
+      last_error: message,
+      next_run_at: new Date(Date.now() + decision.delaySeconds * 1000).toISOString(),
+    });
+    return "queued";
+  }
+  const status = decision.action;
+  await settle(db, job, { status, last_error: message, finished_at: new Date().toISOString() });
+  if (spec?.flagLeadOnFailure && (!permanent || error.flagLead)) await flagLead(db, job);
+  await notifyCreator(db, job, "job.failed", {
+    title: `${label} needs review`,
+    body:
+      status === "dead"
+        ? `${label} failed ${job.attempts} times and was stopped: ${message}`
+        : `${label} could not complete: ${message}`,
+    link: (spec?.link ?? leadLink)(job),
+  });
+  return status;
+}
+
 /** Runs a claimed job and settles its status. Never throws. */
 async function execute(db: DbClient, job: Job, deps: JobDeps): Promise<Job["status"]> {
   const spec = HANDLERS[job.type];
-  const settle = async (patch: Partial<Job>) => {
-    const { error } = await db
-      .from("automation_jobs")
-      .update({ ...patch, locked_at: null, locked_by: null })
-      .eq("id", job.id);
-    if (error) logger.error("job.settle_failed", { code: error.code, jobId: job.id });
-  };
-
   if (!spec) {
-    await settle({
+    await settle(db, job, {
       status: "failed",
       last_error: `Unknown job type ${job.type}`,
       finished_at: new Date().toISOString(),
     });
     return "failed";
   }
-
+  let outcome: JobOutcome;
   try {
-    const outcome = await spec.run(db, job, deps);
-    await settle({
-      status: outcome.status,
-      last_error: outcome.status === "needs_review" ? (outcome.summary ?? null) : null,
-      finished_at: new Date().toISOString(),
-    });
-    if (outcome.notify) {
-      await notifyCreator(db, job, `job.${outcome.status}`, {
-        link: spec.link(job),
-        ...outcome.notify,
-      });
-    }
-    logger.info("job.finished", { jobId: job.id, type: job.type, status: outcome.status });
-    await startFollowUps(outcome.followUpJobIds);
-    return outcome.status;
+    outcome = await spec.run(db, job, deps);
   } catch (error) {
-    // Retries are decided by the shared policy: transient failures of
-    // idempotent job types only (never sends or bookings), with jittered backoff.
-    const permanent = error instanceof PermanentJobError;
-    const decision = decideAfterFailure({
-      type: job.type,
-      error,
-      attempts: job.attempts,
-      maxAttempts: job.max_attempts,
-    });
-    const message = (error instanceof Error ? error.message : "Job failed").slice(0, 1000);
-    logger.warn("job.failed", {
-      jobId: job.id,
-      type: job.type,
-      attempt: job.attempts,
-      decision: decision.action,
-      reason: decision.reason,
-    });
-
-    if (decision.action === "retry") {
-      await settle({
-        status: "queued",
-        last_error: message,
-        next_run_at: new Date(Date.now() + decision.delaySeconds * 1000).toISOString(),
-      });
-      return "queued";
-    }
-    const status = decision.action;
-    await settle({ status, last_error: message, finished_at: new Date().toISOString() });
-    if (spec.flagLeadOnFailure && (!permanent || error.flagLead)) await flagLead(db, job);
-    await notifyCreator(db, job, "job.failed", {
-      title: `${spec.label} needs review`,
-      body:
-        status === "dead"
-          ? `${spec.label} failed ${job.attempts} times and was stopped: ${message}`
-          : `${spec.label} could not complete: ${message}`,
-      link: spec.link(job),
-    });
-    return status;
+    return failJob(db, job, error);
   }
+  return completeJob(db, job, outcome);
 }
 
 /**

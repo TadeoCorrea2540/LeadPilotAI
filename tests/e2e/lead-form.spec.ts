@@ -141,6 +141,9 @@ test("ideal customer: an admin describes who they sell to, and it stays saved", 
   await page.goto("/app/settings");
   const card = page.getByTestId("ideal-customer-card");
   await expect(card.getByRole("heading", { name: "Ideal customer" })).toBeVisible();
+  // Wait for the demo's saved profile: typing before the form is ready joined the two
+  // (seen once at 390 px).
+  await expect(card.getByLabel(/^Industries/)).not.toHaveValue("");
   await card.getByLabel(/^Industries/).fill("Logistics, dental clinics, logistics");
   await card.getByLabel(/^Regions/).fill("Spain\nPortugal");
   const size = card.getByRole("checkbox", { name: "51-200" });

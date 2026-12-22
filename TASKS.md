@@ -317,6 +317,14 @@ Added after M21 so a user can connect a site without code: Settings → Website 
 - **Not covered:** existing scores do not change until the lead is qualified again.
 - [x] Found while recording the walkthrough video: the form's "Company website" was a browser URL field, so "acme.com" was refused until the visitor typed https:// (now a text field with a URL keyboard; the server already took both). The Workflows pages said "Runs in the app" even with `ORCHESTRATOR_DRIVER=n8n`; they now say "Orchestrated by n8n" for B–G (D114)
 
+### M21d. Workflow B step by step in n8n ✅ (2026-12-21)
+
+- [x] n8n's workflow B has one node per step (Load lead → Company research → AI qualification → Compute score → Save assessment), a "Goes to HubSpot?" branch that follows the app's answer, and a failure path that reports to the app and marks the n8n execution failed (D115)
+- [x] App side: `/api/internal/n8n/qualification/start` (HMAC) and `/step` (run token). Order checks, one step at a time, a lease renewed on each step, replayed answers (the AI is called once), state in the server-only `n8n_step_runs`, jobs settled like the worker's
+- [x] The qualification's steps moved to one module that the worker and the n8n runner share; the other workflows are unchanged
+- **Result:** 649 unit ✔ · 256 integration ✔ (9 new: order, lease, replay, failures) · 268 E2E ✔ · build ✔. Checked live with n8n 2.50: a webhook lead ran the five steps as five nodes (needs review, 200 ms), and a job with an archived lead failed at "Load lead", reported and ended on "Run failed", with the reason on the app's run.
+- **Not covered:** other workflows still call the app once per job. Waits longer than 10 minutes between steps lose the job's lock (documented in `n8n/README.md`).
+
 ### M22. Portfolio materials
 
 - [ ] Screenshots, architecture + workflow diagrams, public README, 90-second demo script, Upwork case study (self-initiated, no invented outcomes)

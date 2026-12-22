@@ -1237,6 +1237,68 @@ export type Database = {
           },
         ];
       };
+      n8n_step_runs: {
+        Row: {
+          busy_step: string | null;
+          created_at: string;
+          execution_id: string;
+          job_id: string;
+          n8n_execution_id: string;
+          results: NonNullable<Json>;
+          state: NonNullable<Json>;
+          token_hash: string;
+          updated_at: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          busy_step?: string | null;
+          created_at?: string;
+          execution_id: string;
+          job_id: string;
+          n8n_execution_id: string;
+          results?: NonNullable<Json>;
+          state?: NonNullable<Json>;
+          token_hash: string;
+          updated_at?: string;
+          workspace_id: string;
+        };
+        Update: {
+          busy_step?: string | null;
+          created_at?: string;
+          execution_id?: string;
+          job_id?: string;
+          n8n_execution_id?: string;
+          results?: NonNullable<Json>;
+          state?: NonNullable<Json>;
+          token_hash?: string;
+          updated_at?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "n8n_step_runs_workspace_id_execution_id_fkey";
+            columns: ["workspace_id", "execution_id"];
+            isOneToOne: false;
+            referencedRelation: "workflow_executions";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "n8n_step_runs_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "n8n_step_runs_workspace_id_job_id_fkey";
+            columns: ["workspace_id", "job_id"];
+            isOneToOne: false;
+            referencedRelation: "automation_jobs";
+            referencedColumns: ["workspace_id", "id"];
+          },
+        ];
+      };
       notifications: {
         Row: {
           body: string | null;

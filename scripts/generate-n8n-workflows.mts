@@ -2,7 +2,9 @@
  * Writes the importable n8n workflows in n8n/workflows/ (run: npm run n8n:generate).
  *
  * n8n only sequences: each workflow checks a signature, answers its caller and
- * calls the app, which runs, validates and records the actual steps. A node's
+ * calls the app, which runs, validates and records the actual steps. Workflow B
+ * calls the app once per step (D115), so each step is its own node; the others
+ * call it once for the whole job. A node's
  * `notes` end with "LeadPilot steps: …", the catalog steps it covers;
  * tests/unit/n8n-workflows.test.ts checks those against src/lib/workflows/catalog.ts.
  *
@@ -104,6 +106,29 @@ const idempotencyKey = lead.external_id
   : 'n8n-execution:' + $execution.id;
 return [{ json: { body, timestamp, signature, idempotencyKey } }];`;
 
+const SIGN_START = `// Signs the request that opens a step-by-step run (N8N_TO_APP_SECRET).
+// LeadPilot answers with a run token the next nodes send; it works only for
+// this job, only while this execution holds it.
+const crypto = require('crypto');
+const item = $input.first().json;
+const secret = String($env.LEADPILOT_N8N_TO_APP_SECRET || '');
+const body = JSON.stringify({ job_id: item.job_id, n8n_execution_id: String($execution.id) });
+const timestamp = String(Math.floor(Date.now() / 1000));
+const signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');
+return [{ json: { body, timestamp, signature, idempotencyKey: 'n8n:' + $execution.id + ':' + item.job_id + ':start' } }];`;
+
+const FAILURE_DETAILS = `// Collects what the failure report needs. The run token exists only if
+// "Start run" answered; without it LeadPilot has nothing to end.
+let token = '';
+try {
+  token = String($('Start run').first().json.run_token || '');
+} catch (e) {}
+let failedNode = '';
+try {
+  failedNode = String($prevNode.name || '').slice(0, 80);
+} catch (e) {}
+return [{ json: { token, body: JSON.stringify({ step: 'report_failure', failed_node: failedNode }) } }];`;
+
 // ── Node builders ────────────────────────────────────────────────────────────
 
 const webhook = (
@@ -134,9 +159,17 @@ const code = (wf: string, name: string, jsCode: string, note: string): Node => (
   notes: note,
 });
 
-const ifValid = (wf: string): Node => ({
-  id: stableId(wf, "Signature valid?"),
-  name: "Signature valid?",
+const ifValid = (wf: string): Node =>
+  ifTrue(
+    wf,
+    "Signature valid?",
+    "={{ $json.valid }}",
+    notes("Unsigned or stale requests stop here."),
+  );
+
+const ifTrue = (wf: string, name: string, value: string, note: string): Node => ({
+  id: stableId(wf, name),
+  name,
   type: "n8n-nodes-base.if",
   typeVersion: 2.2,
   position: [0, 0],
@@ -145,8 +178,8 @@ const ifValid = (wf: string): Node => ({
       options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 },
       conditions: [
         {
-          id: stableId(wf, "Signature valid?", "condition"),
-          leftValue: "={{ $json.valid }}",
+          id: stableId(wf, name, "condition"),
+          leftValue: value,
           rightValue: "",
           operator: { type: "boolean", operation: "true", singleValue: true },
         },
@@ -155,7 +188,7 @@ const ifValid = (wf: string): Node => ({
     },
     options: {},
   },
-  notes: notes("Unsigned or stale requests stop here."),
+  notes: note,
 });
 
 const respond = (
@@ -180,6 +213,7 @@ const signedPost = (
   url: string,
   note: string,
   passThrough = false,
+  errorOutput = false,
 ): Node => ({
   id: stableId(wf, name),
   name,
@@ -212,11 +246,64 @@ const signedPost = (
   retryOnFail: true,
   maxTries: 3,
   waitBetweenTries: 5000,
+  ...(errorOutput ? { onError: "continueErrorOutput" } : {}),
+});
+
+/** Workflow B: one step of the run, authorized by the token from "Start run". */
+const stepPost = (wf: string, name: string, step: string, note: string): Node => ({
+  id: stableId(wf, name),
+  name,
+  type: "n8n-nodes-base.httpRequest",
+  typeVersion: 4.2,
+  position: [0, 0],
+  parameters: {
+    method: "POST",
+    url: STEP_URL,
+    sendHeaders: true,
+    headerParameters: {
+      parameters: [
+        {
+          name: "authorization",
+          value: "={{ 'Bearer ' + $('Start run').first().json.run_token }}",
+        },
+      ],
+    },
+    sendBody: true,
+    contentType: "raw",
+    rawContentType: "application/json",
+    body: JSON.stringify({ step }),
+    options: { timeout: 300000 },
+  },
+  notes: notes(note, [step]),
+  notesInFlow: true,
+  // Safe to retry: a step that already ran answers with its first result.
+  retryOnFail: true,
+  maxTries: 3,
+  waitBetweenTries: 3000,
+  onError: "continueErrorOutput",
+});
+
+const noOp = (wf: string, name: string, note: string): Node => ({
+  id: stableId(wf, name),
+  name,
+  type: "n8n-nodes-base.noOp",
+  typeVersion: 1,
+  position: [0, 0],
+  parameters: {},
+  notes: note,
+  notesInFlow: true,
 });
 
 type Edge = [from: string, to: string, output?: number];
 
-function workflow(file: string, name: string, description: string, nodes: Node[], edges: Edge[]) {
+function workflow(
+  file: string,
+  name: string,
+  description: string,
+  nodes: Node[],
+  edges: Edge[],
+  positions?: Record<string, [number, number]>,
+) {
   // Left-to-right layout; the second output of an IF goes below.
   const column = new Map<string, number>([[nodes[0]!.name, 0]]);
   const row = new Map<string, number>([[nodes[0]!.name, 0]]);
@@ -225,7 +312,10 @@ function workflow(file: string, name: string, description: string, nodes: Node[]
     row.set(to, (row.get(from) ?? 0) + output);
   }
   for (const node of nodes) {
-    node.position = [(column.get(node.name) ?? 0) * 240, (row.get(node.name) ?? 0) * 200];
+    node.position = positions?.[node.name] ?? [
+      (column.get(node.name) ?? 0) * 240,
+      (row.get(node.name) ?? 0) * 200,
+    ];
   }
   const connections: Record<string, { main: { node: string; type: "main"; index: 0 }[][] }> = {};
   for (const [from, to, output = 0] of edges) {
@@ -252,8 +342,10 @@ function workflow(file: string, name: string, description: string, nodes: Node[]
 
 const APP = "={{ $env.LEADPILOT_APP_URL }}";
 const RUN_JOB = `${APP}/api/internal/n8n/jobs/run`;
+const START_URL = `${APP}/api/internal/n8n/qualification/start`;
+const STEP_URL = `${APP}/api/internal/n8n/qualification/step`;
 
-/** B, D and D2 share a shape: signed job webhook → check → accept → run in the app. */
+/** C–G share a shape: signed job webhook → check → accept → run in the app. */
 function jobWorkflow(opts: {
   file: string;
   wf: string;
@@ -356,30 +448,177 @@ function jobWorkflow(opts: {
   );
 }
 
-// ── B. Research & qualification ──────────────────────────────────────────────
-jobWorkflow({
-  file: "b-research-qualification.json",
-  wf: "b",
-  name: "LeadPilot · B · Research & qualification",
-  description:
-    "Runs a queued qualification job: LeadPilot researches the company, scores the lead and saves it.",
-  path: "leadpilot-b-qualify",
-  trigger: {
-    name: "Qualification job",
-    note: "LeadPilot hands over a queued lead.qualify job.",
-    step: "qualification_job",
-  },
-  run: {
-    note: "LeadPilot loads the lead, researches the company, scores it with AI, computes the total and saves the assessment.",
-    steps: [
+// ── B. Research & qualification (one node per step, D115) ────────────────────
+{
+  const wf = "b";
+  const trigger = "Qualification job";
+  const steps: [name: string, step: string, note: string][] = [
+    [
+      "Load lead",
       "load_lead",
-      "company_research",
-      "ai_qualification",
-      "compute_score",
-      "save_assessment",
+      "LeadPilot loads the lead, its company, saved research and your ideal customer.",
     ],
-  },
-});
+    [
+      "Company research",
+      "company_research",
+      "LeadPilot reads the company's public pages when research is missing or older than 30 days. Page text is untrusted data; a failure here doesn't stop the run.",
+    ],
+    [
+      "AI qualification",
+      "ai_qualification",
+      "LeadPilot asks the AI for five category scores with evidence and validates the answer. A retry gets the first answer back, so the AI is never called twice.",
+    ],
+    [
+      "Compute score",
+      "compute_score",
+      "LeadPilot adds up the total in code and decides Hot, Warm or Cold and whether a person must review it.",
+    ],
+    [
+      "Save assessment",
+      "save_assessment",
+      "LeadPilot saves the assessment and updates the lead; Hot and Warm leads are queued for HubSpot (workflow C).",
+    ],
+  ];
+  const nodes: Node[] = [
+    webhook(
+      wf,
+      trigger,
+      "leadpilot-b-qualify",
+      notes("LeadPilot hands over a queued lead.qualify job.", ["qualification_job"]),
+    ),
+    code(
+      wf,
+      "Verify signature",
+      VERIFY_APP_SIGNATURE,
+      notes("HMAC-SHA256 with APP_TO_N8N_SECRET, ±5 minutes."),
+    ),
+    ifValid(wf),
+    respond(
+      wf,
+      "Accept",
+      202,
+      '={{ { "accepted": true, "job_id": $json.job_id } }}',
+      notes("Tells the app n8n took the job."),
+    ),
+    respond(
+      wf,
+      "Reject",
+      401,
+      '={{ { "error": "unauthorized" } }}',
+      notes("Bad or missing signature."),
+    ),
+    code(wf, "Sign start", SIGN_START, notes("Signs the start request with N8N_TO_APP_SECRET.")),
+    signedPost(
+      wf,
+      "Start run",
+      START_URL,
+      notes(
+        "LeadPilot claims the job for this execution, opens its run and answers a run token for the steps.",
+      ),
+      false,
+      true,
+    ),
+    ...steps.map(([name, step, note]) => stepPost(wf, name, step, note)),
+    ifTrue(
+      wf,
+      "Goes to HubSpot?",
+      "={{ $json.crm_sync_queued }}",
+      notes("LeadPilot decided: Hot or Warm and no review needed. n8n only follows its answer."),
+    ),
+    noOp(
+      wf,
+      "HubSpot sync queued",
+      notes(
+        "LeadPilot queued and started workflow C for this lead. Add your own nodes here, e.g. a team message.",
+      ),
+    ),
+    noOp(
+      wf,
+      "Stays in LeadPilot",
+      notes("Cold leads, and leads that need a person's review, wait in LeadPilot."),
+    ),
+    code(wf, "Failure details", FAILURE_DETAILS, notes("Which node stopped, and the run token.")),
+    {
+      id: stableId(wf, "Report failure"),
+      name: "Report failure",
+      type: "n8n-nodes-base.httpRequest",
+      typeVersion: 4.2,
+      position: [0, 0],
+      parameters: {
+        method: "POST",
+        url: STEP_URL,
+        sendHeaders: true,
+        headerParameters: {
+          parameters: [{ name: "authorization", value: "={{ 'Bearer ' + $json.token }}" }],
+        },
+        sendBody: true,
+        contentType: "raw",
+        rawContentType: "application/json",
+        body: "={{ $json.body }}",
+        options: { timeout: 30000, response: { response: { neverError: true } } },
+      },
+      notes: notes(
+        "Tells LeadPilot this run stopped, so it can end it and retry the job later. Harmless when LeadPilot already ended it.",
+      ),
+      // If LeadPilot can't be reached at all, still end on "Run failed"; the job's
+      // lock runs out and LeadPilot retries it.
+      onError: "continueRegularOutput",
+    },
+    {
+      id: stableId(wf, "Run failed"),
+      name: "Run failed",
+      type: "n8n-nodes-base.stopAndError",
+      typeVersion: 1,
+      position: [0, 0],
+      parameters: {
+        errorMessage:
+          "The qualification did not finish. LeadPilot shows why on the run (Workflows → B).",
+      },
+      notes: notes("Marks this n8n execution as failed."),
+    },
+  ];
+  const chain = ["Start run", ...steps.map(([name]) => name)];
+  const edges: Edge[] = [
+    [trigger, "Verify signature"],
+    ["Verify signature", "Signature valid?"],
+    ["Signature valid?", "Accept", 0],
+    ["Signature valid?", "Reject", 1],
+    ["Accept", "Sign start"],
+    ["Sign start", "Start run"],
+    ...chain.slice(1).map((to, i): Edge => [chain[i]!, to, 0]),
+    ...chain.map((from): Edge => [from, "Failure details", 1]),
+    ["Save assessment", "Goes to HubSpot?", 0],
+    ["Goes to HubSpot?", "HubSpot sync queued", 0],
+    ["Goes to HubSpot?", "Stays in LeadPilot", 1],
+    ["Failure details", "Report failure"],
+    ["Report failure", "Run failed"],
+  ];
+  const x = (i: number) => i * 220;
+  const positions: Record<string, [number, number]> = {
+    [trigger]: [x(0), 0],
+    "Verify signature": [x(1), 0],
+    "Signature valid?": [x(2), 0],
+    Accept: [x(3), 0],
+    Reject: [x(3), 200],
+    "Sign start": [x(4), 0],
+    "Start run": [x(5), 0],
+    ...Object.fromEntries(steps.map(([name], i) => [name, [x(6 + i), 0]])),
+    "Goes to HubSpot?": [x(11), 0],
+    "HubSpot sync queued": [x(12), -100],
+    "Stays in LeadPilot": [x(12), 100],
+    "Failure details": [x(7), 340],
+    "Report failure": [x(8), 340],
+    "Run failed": [x(9), 340],
+  };
+  workflow(
+    "b-research-qualification.json",
+    "LeadPilot · B · Research & qualification",
+    "Runs a queued qualification one step at a time: each node asks LeadPilot to run one step, and LeadPilot checks the order, keeps the results and records the run.",
+    nodes,
+    edges,
+    positions,
+  );
+}
 
 // ── C. HubSpot sync ──────────────────────────────────────────────────────────
 jobWorkflow({

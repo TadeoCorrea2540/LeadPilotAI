@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CATEGORY_STEP_TYPE,
@@ -41,17 +41,28 @@ function checkedValues(column: string): string[] {
 /** Steps the app records: `exec.step("key", "type")` after each `workflowKey: "…"`. */
 function recordedInCode(): Map<string, { key: string; type: string }[]> {
   const out = new Map<string, { key: string; type: string }[]>();
+  // exec.step(key, type, fn) runs a step; exec.record(key, type, status, …) records one
+  // whose outcome the handler decided (company research).
+  const stepsIn = (src: string) =>
+    [...src.matchAll(/exec\.(?:step|record)\(\s*"([a-z_]+)",\s*"([a-z_]+)"/g)].map((m) => ({
+      key: m[1]!,
+      type: m[2]!,
+    }));
+  // Workflow B's steps live in one module that both its runners use (D115):
+  // count them once, for every runner that starts the workflow without its own steps.
+  const shared = new Set<string>();
   for (const file of filesUnder("src/services").filter((f) => f.endsWith(".ts"))) {
     const src = read(file);
     const segments = src.split(/ExecutionRecorder\.start\(/).slice(1);
     for (const segment of segments) {
       const key = /workflowKey:\s*"([a-z_]+)"/.exec(segment)?.[1];
       if (!key) continue;
-      // exec.step(key, type, fn) runs a step; exec.record(key, type, status, …) records one
-      // whose outcome the handler decided (company research).
-      const steps = [
-        ...segment.matchAll(/exec\.(?:step|record)\(\s*"([a-z_]+)",\s*"([a-z_]+)"/g),
-      ].map((m) => ({ key: m[1]!, type: m[2]! }));
+      let steps = stepsIn(segment);
+      if (!steps.length && /from "\.\/steps"/.test(src)) {
+        if (shared.has(key)) continue;
+        shared.add(key);
+        steps = stepsIn(read(join(dirname(file), "steps.ts")));
+      }
       out.set(key, [...(out.get(key) ?? []), ...steps]);
     }
   }

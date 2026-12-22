@@ -38,6 +38,7 @@ const ALLOWED_TYPES = new Set([
   "n8n-nodes-base.respondToWebhook",
   "n8n-nodes-base.httpRequest",
   "n8n-nodes-base.noOp",
+  "n8n-nodes-base.stopAndError",
 ]);
 
 const JOB_TYPE_OF_FILE: Record<string, keyof typeof N8N_JOB_WEBHOOKS> = {
@@ -84,12 +85,16 @@ function runCode(
   input: unknown,
   env: Record<string, string>,
   executionId = "41",
+  /** `$("Node")` outputs and `$prevNode`, for nodes that read them. */
+  context: { nodes?: Record<string, unknown>; prevNode?: string } = {},
 ): Record<string, unknown> {
   const fn = new Function(
     "require",
     "$input",
     "$env",
     "$execution",
+    "$",
+    "$prevNode",
     String(node.parameters.jsCode),
   );
   const out = fn(
@@ -100,6 +105,13 @@ function runCode(
     { first: () => ({ json: input }) },
     env,
     { id: executionId },
+    (name: string) => {
+      if (!context.nodes || !(name in context.nodes)) {
+        throw new Error(`Node ${name} hasn't been executed`);
+      }
+      return { first: () => ({ json: context.nodes![name] }) };
+    },
+    { name: context.prevNode },
   ) as { json: Record<string, unknown> }[];
   return out[0]!.json;
 }
@@ -180,9 +192,13 @@ describe("n8n workflow files", () => {
         const url = String(node.parameters.url);
         const path = url.includes("/api/internal/n8n/jobs/run")
           ? "src/app/api/internal/n8n/jobs/run/route.ts"
-          : url.includes("/api/webhooks/leads/")
-            ? "src/app/api/webhooks/leads/[workspaceId]/route.ts"
-            : null;
+          : url.includes("/api/internal/n8n/qualification/start")
+            ? "src/app/api/internal/n8n/qualification/start/route.ts"
+            : url.includes("/api/internal/n8n/qualification/step")
+              ? "src/app/api/internal/n8n/qualification/step/route.ts"
+              : url.includes("/api/webhooks/leads/")
+                ? "src/app/api/webhooks/leads/[workspaceId]/route.ts"
+                : null;
         expect(path, url).not.toBeNull();
         expect(existsSync(join(ROOT, path!)), path!).toBe(true);
       }
@@ -222,7 +238,8 @@ describe("n8n Code nodes and the app agree on signatures", () => {
   });
 
   it("sign callbacks the app accepts, with a stable idempotency key", () => {
-    for (const file of Object.keys(JOB_TYPE_OF_FILE)) {
+    // B opens a step-by-step run instead (tested below).
+    for (const file of Object.keys(JOB_TYPE_OF_FILE).filter((f) => !f.startsWith("b-"))) {
       const sign = nodeNamed(load(file), "Sign callback");
       const env = { LEADPILOT_N8N_TO_APP_SECRET: SECRET_B };
       const out = runCode(sign, { job_id: "job-9" }, env, "77");
@@ -316,5 +333,82 @@ describe("n8n fixtures", () => {
     );
     expect(webhookLeadSchema.safeParse(JSON.parse(String(out.body))).success).toBe(true);
     expect(fixture("job-handoff.json")).toMatchObject({ job_type: "lead.qualify" });
+  });
+});
+
+describe("workflow B runs one step per node", () => {
+  const b = load("b-research-qualification.json");
+  const STEPS = [
+    "load_lead",
+    "company_research",
+    "ai_qualification",
+    "compute_score",
+    "save_assessment",
+  ];
+
+  it("opens the run with a request the app accepts", () => {
+    const out = runCode(
+      nodeNamed(b, "Sign start"),
+      { job_id: "job-9" },
+      { LEADPILOT_N8N_TO_APP_SECRET: SECRET_B },
+      "77",
+    );
+    const headers = new Headers({
+      "x-lp-timestamp": String(out.timestamp),
+      "x-lp-signature": String(out.signature),
+      "x-lp-idempotency-key": String(out.idempotencyKey),
+    });
+    expect(verifySignedRequest(headers, String(out.body), SECRET_B)).toMatchObject({ ok: true });
+    expect(JSON.parse(String(out.body))).toEqual({ job_id: "job-9", n8n_execution_id: "77" });
+    expect(nodeNamed(b, "Start run").parameters.url).toContain(
+      "/api/internal/n8n/qualification/start",
+    );
+  });
+
+  it("calls each step in order with the run token, and sends failures to one report", () => {
+    const order = runOrder(b).filter(
+      (n) => n.parameters.url === nodeNamed(b, "Load lead").parameters.url,
+    );
+    const calls = order.filter((n) => n.name !== "Report failure");
+    expect(calls.map((n) => JSON.parse(String(n.parameters.body)).step)).toEqual(STEPS);
+    for (const node of calls) {
+      const headers = (
+        node.parameters.headerParameters as { parameters: { name: string; value: string }[] }
+      ).parameters;
+      expect(headers).toEqual([
+        {
+          name: "authorization",
+          value: "={{ 'Bearer ' + $('Start run').first().json.run_token }}",
+        },
+      ]);
+      // Success goes on, an error (after retries) goes to the failure report.
+      expect(b.connections[node.name]!.main[1]!.map((e) => e.node)).toEqual(["Failure details"]);
+    }
+    expect(b.connections["Start run"]!.main[1]!.map((e) => e.node)).toEqual(["Failure details"]);
+    expect(b.connections["Report failure"]!.main[0]!.map((e) => e.node)).toEqual(["Run failed"]);
+  });
+
+  it("reports which node stopped, with the token when the run was opened", () => {
+    const details = nodeNamed(b, "Failure details");
+    const opened = runCode(details, {}, {}, "5", {
+      nodes: { "Start run": { run_token: "tok" } },
+      prevNode: "AI qualification",
+    });
+    expect(opened.token).toBe("tok");
+    expect(JSON.parse(String(opened.body))).toEqual({
+      step: "report_failure",
+      failed_node: "AI qualification",
+    });
+    // "Start run" itself failed: no token, and the report is harmless.
+    const unopened = runCode(details, {}, {}, "5", { prevNode: "Start run" });
+    expect(unopened.token).toBe("");
+  });
+
+  it("follows the app's HubSpot decision instead of making its own", () => {
+    const decide = nodeNamed(b, "Goes to HubSpot?");
+    expect(JSON.stringify(decide.parameters)).toContain("$json.crm_sync_queued");
+    expect(b.connections["Save assessment"]!.main[0]!.map((e) => e.node)).toEqual([
+      "Goes to HubSpot?",
+    ]);
   });
 });

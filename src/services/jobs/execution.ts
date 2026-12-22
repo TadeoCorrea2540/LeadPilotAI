@@ -15,13 +15,51 @@ export type ExecutionStatus = "succeeded" | "failed" | "needs_review" | "cancell
  */
 export class ExecutionRecorder {
   private sequence = 0;
-  private readonly startedAt = performance.now();
 
   private constructor(
     private readonly db: DbClient,
     private readonly workspaceId: string,
     readonly id: string,
+    /** Wall-clock start (ms), for the execution's duration. */
+    private readonly startedAtMs = Date.now(),
   ) {}
+
+  /**
+   * Picks up an execution started by an earlier request (n8n running the
+   * workflow one step per call): new steps continue its numbering, and its
+   * duration counts from when it started.
+   */
+  static async resume(
+    db: DbClient,
+    workspaceId: string,
+    executionId: string,
+  ): Promise<ExecutionRecorder> {
+    const [execution, last] = await Promise.all([
+      db
+        .from("workflow_executions")
+        .select("started_at")
+        .eq("workspace_id", workspaceId)
+        .eq("id", executionId)
+        .single(),
+      db
+        .from("execution_events")
+        .select("sequence")
+        .eq("execution_id", executionId)
+        .order("sequence", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    if (execution.error) throw execution.error;
+    if (last.error) throw last.error;
+    const recorder = new ExecutionRecorder(
+      db,
+      workspaceId,
+      executionId,
+      new Date(execution.data.started_at).getTime(),
+    );
+    recorder.sequence = (last.data?.sequence ?? -1) + 1;
+    return recorder;
+  }
 
   static async start(
     db: DbClient,
@@ -133,7 +171,7 @@ export class ExecutionRecorder {
         status,
         error: error ? error.slice(0, 1000) : null,
         finished_at: new Date().toISOString(),
-        duration_ms: Math.round(performance.now() - this.startedAt),
+        duration_ms: Math.max(0, Date.now() - this.startedAtMs),
       })
       .eq("id", this.id);
     if (dbError) logger.error("execution.finish_failed", { code: dbError.code, status });

@@ -164,7 +164,10 @@ export const WORKFLOWS: readonly WorkflowDefinition[] = [
     summary: "Scores a lead in five categories with cited evidence; the app computes the total.",
     trigger: "New lead, the Qualify button, or a retry",
     sideEffects: "AI provider and company research",
-    implementation: { kind: "app", note: "Runs in the app worker, or sequenced by n8n." },
+    implementation: {
+      kind: "app",
+      note: "Runs in the app worker, or one step per n8n node.",
+    },
     n8nFile: "b-research-qualification.json",
     nodes: [
       {

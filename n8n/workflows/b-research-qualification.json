@@ -26,7 +26,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
+        220,
         0
       ],
       "parameters": {
@@ -40,7 +40,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        480,
+        440,
         0
       ],
       "parameters": {
@@ -75,7 +75,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        720,
+        660,
         0
       ],
       "parameters": {
@@ -93,7 +93,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        720,
+        660,
         200
       ],
       "parameters": {
@@ -106,31 +106,31 @@
       "notes": "Bad or missing signature.\nLeadPilot steps: none"
     },
     {
-      "id": "07e17574-7688-484e-a8df-0a2e68232f6c",
-      "name": "Sign callback",
+      "id": "365d3cc7-d556-4b18-a739-92192fc95801",
+      "name": "Sign start",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
+        880,
         0
       ],
       "parameters": {
-        "jsCode": "// Signs the callback that asks LeadPilot to run the job (N8N_TO_APP_SECRET).\n// A retry of this node sends the same key, so the app answers it only once.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_N8N_TO_APP_SECRET || '');\nconst body = JSON.stringify({ job_id: item.job_id, n8n_execution_id: String($execution.id) });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\nreturn [{ json: { body, timestamp, signature, idempotencyKey: 'n8n:' + $execution.id + ':' + item.job_id } }];"
+        "jsCode": "// Signs the request that opens a step-by-step run (N8N_TO_APP_SECRET).\n// LeadPilot answers with a run token the next nodes send; it works only for\n// this job, only while this execution holds it.\nconst crypto = require('crypto');\nconst item = $input.first().json;\nconst secret = String($env.LEADPILOT_N8N_TO_APP_SECRET || '');\nconst body = JSON.stringify({ job_id: item.job_id, n8n_execution_id: String($execution.id) });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + body).digest('hex');\nreturn [{ json: { body, timestamp, signature, idempotencyKey: 'n8n:' + $execution.id + ':' + item.job_id + ':start' } }];"
       },
-      "notes": "Signs the run request with N8N_TO_APP_SECRET.\nLeadPilot steps: none"
+      "notes": "Signs the start request with N8N_TO_APP_SECRET.\nLeadPilot steps: none"
     },
     {
-      "id": "c5151f1c-9eda-4fe7-a65a-696573d10653",
-      "name": "Run in LeadPilot",
+      "id": "ac79d787-a8a6-4fb6-a949-d759043205bc",
+      "name": "Start run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1200,
+        1100,
         0
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/jobs/run",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/qualification/start",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -156,11 +156,318 @@
           "timeout": 300000
         }
       },
-      "notes": "LeadPilot loads the lead, researches the company, scores it with AI, computes the total and saves the assessment.\nLeadPilot steps: load_lead, company_research, ai_qualification, compute_score, save_assessment",
+      "notes": "LeadPilot claims the job for this execution, opens its run and answers a run token for the steps.\nLeadPilot steps: none",
       "notesInFlow": true,
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "a7912d4b-8311-4551-af9f-4e0880568eda",
+      "name": "Load lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/qualification/step",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "={{ 'Bearer ' + $('Start run').first().json.run_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"step\":\"load_lead\"}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot loads the lead, its company, saved research and your ideal customer.\nLeadPilot steps: load_lead",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f7feaca7-625d-48f3-ab98-f396484b2916",
+      "name": "Company research",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/qualification/step",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "={{ 'Bearer ' + $('Start run').first().json.run_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"step\":\"company_research\"}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot reads the company's public pages when research is missing or older than 30 days. Page text is untrusted data; a failure here doesn't stop the run.\nLeadPilot steps: company_research",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ded4c461-cec6-4c18-a037-08406264249b",
+      "name": "AI qualification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/qualification/step",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "={{ 'Bearer ' + $('Start run').first().json.run_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"step\":\"ai_qualification\"}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot asks the AI for five category scores with evidence and validates the answer. A retry gets the first answer back, so the AI is never called twice.\nLeadPilot steps: ai_qualification",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "14791be3-4e7b-4bcb-a8b4-80183878f184",
+      "name": "Compute score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/qualification/step",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "={{ 'Bearer ' + $('Start run').first().json.run_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"step\":\"compute_score\"}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot adds up the total in code and decides Hot, Warm or Cold and whether a person must review it.\nLeadPilot steps: compute_score",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "091f8800-1d30-444a-aabc-47e24d901855",
+      "name": "Save assessment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/qualification/step",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "={{ 'Bearer ' + $('Start run').first().json.run_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"step\":\"save_assessment\"}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "notes": "LeadPilot saves the assessment and updates the lead; Hot and Warm leads are queued for HubSpot (workflow C).\nLeadPilot steps: save_assessment",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "798c70e9-4c2b-48be-a231-b40b8ffa1889",
+      "name": "Goes to HubSpot?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8dfe75d0-13ba-466d-a47a-304a28dc496a",
+              "leftValue": "={{ $json.crm_sync_queued }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "LeadPilot decided: Hot or Warm and no review needed. n8n only follows its answer.\nLeadPilot steps: none"
+    },
+    {
+      "id": "735f6e42-f375-49cb-a737-a5e5af70f8db",
+      "name": "HubSpot sync queued",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        -100
+      ],
+      "parameters": {},
+      "notes": "LeadPilot queued and started workflow C for this lead. Add your own nodes here, e.g. a team message.\nLeadPilot steps: none",
+      "notesInFlow": true
+    },
+    {
+      "id": "1f3ab4ec-84a5-4c4e-a01c-9ebe53d5c3f2",
+      "name": "Stays in LeadPilot",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {},
+      "notes": "Cold leads, and leads that need a person's review, wait in LeadPilot.\nLeadPilot steps: none",
+      "notesInFlow": true
+    },
+    {
+      "id": "4dd5c97f-711c-4c35-a3b6-687381ac39bd",
+      "name": "Failure details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        340
+      ],
+      "parameters": {
+        "jsCode": "// Collects what the failure report needs. The run token exists only if\n// \"Start run\" answered; without it LeadPilot has nothing to end.\nlet token = '';\ntry {\n  token = String($('Start run').first().json.run_token || '');\n} catch (e) {}\nlet failedNode = '';\ntry {\n  failedNode = String($prevNode.name || '').slice(0, 80);\n} catch (e) {}\nreturn [{ json: { token, body: JSON.stringify({ step: 'report_failure', failed_node: failedNode }) } }];"
+      },
+      "notes": "Which node stopped, and the run token.\nLeadPilot steps: none"
+    },
+    {
+      "id": "c88ad3a4-809c-4e56-a901-ac27cf73d1d9",
+      "name": "Report failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        340
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LEADPILOT_APP_URL }}/api/internal/n8n/qualification/step",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "={{ 'Bearer ' + $json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "notes": "Tells LeadPilot this run stopped, so it can end it and retry the job later. Harmless when LeadPilot already ended it.\nLeadPilot steps: none",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e9b0f79e-e96b-469b-af3e-1f62aedd5c2f",
+      "name": "Run failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        340
+      ],
+      "parameters": {
+        "errorMessage": "The qualification did not finish. LeadPilot shows why on the run (Workflows → B)."
+      },
+      "notes": "Marks this n8n execution as failed.\nLeadPilot steps: none"
     }
   ],
   "connections": {
@@ -208,18 +515,166 @@
       "main": [
         [
           {
-            "node": "Sign callback",
+            "node": "Sign start",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Sign callback": {
+    "Sign start": {
       "main": [
         [
           {
-            "node": "Run in LeadPilot",
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "Load lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load lead": {
+      "main": [
+        [
+          {
+            "node": "Company research",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Company research": {
+      "main": [
+        [
+          {
+            "node": "AI qualification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI qualification": {
+      "main": [
+        [
+          {
+            "node": "Compute score",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute score": {
+      "main": [
+        [
+          {
+            "node": "Save assessment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save assessment": {
+      "main": [
+        [
+          {
+            "node": "Goes to HubSpot?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Goes to HubSpot?": {
+      "main": [
+        [
+          {
+            "node": "HubSpot sync queued",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stays in LeadPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failure details": {
+      "main": [
+        [
+          {
+            "node": "Report failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report failure": {
+      "main": [
+        [
+          {
+            "node": "Run failed",
             "type": "main",
             "index": 0
           }
@@ -236,7 +691,7 @@
   "pinData": {},
   "meta": {
     "leadpilot": {
-      "description": "Runs a queued qualification job: LeadPilot researches the company, scores the lead and saves it.",
+      "description": "Runs a queued qualification one step at a time: each node asks LeadPilot to run one step, and LeadPilot checks the order, keeps the results and records the run.",
       "generatedBy": "scripts/generate-n8n-workflows.mts"
     }
   },
