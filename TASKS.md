@@ -352,6 +352,8 @@ Until now every AI result came from fixtures. This ran the real jobs and the age
 - [x] Vercel project `leadpilot-ai` (free plan, `iad1`, next to the database), production variables only, new secrets: <https://leadpilot-ai-sales.vercel.app> (D119)
 - [x] Checked live: demo start, qualification, email draft and approval (simulated), activity, agent, mobile, exit; security headers; `/dev` hidden; scheduled endpoints refuse a wrong secret
 - [x] Found there and fixed: dates in the leads list used the visitor's time zone, so React discarded the server's HTML (new `tests/e2e/timezone.spec.ts`); sign-up now says that no email can be sent and points to the demo, instead of "Something went wrong"
+- [ ] Repeat a whole demo visit on the second version (082a92d, CI green, sign-up message seen live): the computer kept going to sleep and cut the connection during the check
+- [ ] Sign-ups are not reliably closed: one test registration was accepted (removed) and the next ones hit Supabase's email limit. Its site address is still `localhost:3000`, so a confirmation link would not work. Set up email and the address, or close sign-ups
 - [ ] Look at the first daily cleanup run (04:00 UTC) in Vercel's logs
 - **Not covered:** retries and Gmail checks run once a day (Supabase Cron is not set up). Shared links have no preview image.
 
