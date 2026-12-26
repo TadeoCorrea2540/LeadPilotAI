@@ -347,6 +347,14 @@ Until now every AI result came from fixtures. This ran the real jobs and the age
 - [x] `20261222220336_delete_account.sql` applied to the hosted project; 8 checks there with temporary accounts passed, and nothing was left behind
 - **Not covered:** the privacy text is plain-language, not legal advice, and has not been reviewed by a lawyer. There is no self-service data export. The app has not run against the hosted project yet. The free plan pauses after a week without activity and has no backups.
 
+### M21g. Public demo (2026-12-25)
+
+- [x] Vercel project `leadpilot-ai` (free plan, `iad1`, next to the database), production variables only, new secrets: <https://leadpilot-ai-sales.vercel.app> (D119)
+- [x] Checked live: demo start, qualification, email draft and approval (simulated), activity, agent, mobile, exit; security headers; `/dev` hidden; scheduled endpoints refuse a wrong secret
+- [x] Found there and fixed: dates in the leads list used the visitor's time zone, so React discarded the server's HTML (new `tests/e2e/timezone.spec.ts`); sign-up now says that no email can be sent and points to the demo, instead of "Something went wrong"
+- [ ] Look at the first daily cleanup run (04:00 UTC) in Vercel's logs
+- **Not covered:** retries and Gmail checks run once a day (Supabase Cron is not set up). Shared links have no preview image.
+
 ### M22. Portfolio materials
 
 - [ ] Screenshots, architecture + workflow diagrams, public README, 90-second demo script, Upwork case study (self-initiated, no invented outcomes)

@@ -3,9 +3,9 @@
 How to put LeadPilot AI online: the app on **Vercel**, the database and sign-in on **Supabase**, and
 optionally **n8n** on its own host.
 
-> Step 1 has been done once on a hosted project, except the site address and email (2026-12-22). The
-> app itself is not deployed yet: the other hosted steps follow the providers' documentation as of
-> December 2026. Plans and limits change: check the linked pages before relying on them.
+> Steps 1–4 have been done once: the demo runs at <https://leadpilot-ai-sales.vercel.app> (2026-12-25), on free plans, with
+> every integration simulated. Not done yet: the site address and email in Supabase (so no new
+> accounts), and steps 5–6, which follow the providers' documentation as of December 2026. Plans and limits change: check the linked pages before relying on them.
 
 ```
 Browser ──► Vercel (Next.js) ──► Supabase (Postgres, Auth)
@@ -100,7 +100,18 @@ integration simulated and labeled so. Add providers later, one at a time (step 6
 
 ## 3. First deploy
 
-Deploy, then go through the [checklist](#checklist). Later deploys: apply the migrations first, then the
+Deploy, then go through the [checklist](#checklist). If the project is connected to GitHub, every push
+to `main` goes live. The current one is not: a person decides when, from a clean copy of the commit CI
+approved, so no local file is uploaded:
+
+```bash
+git clone --branch main https://github.com/TadeoCorrea2540/LeadPilotAI.git /tmp/leadpilot-deploy
+cd /tmp/leadpilot-deploy
+npx vercel link --yes --project leadpilot-ai
+npx vercel deploy --prod
+```
+
+A new `*.vercel.app` address can answer 404 for a few seconds. Later deploys: apply the migrations first, then the
 code. Write each migration so the version still running keeps working (add first, remove in a later
 release).
 

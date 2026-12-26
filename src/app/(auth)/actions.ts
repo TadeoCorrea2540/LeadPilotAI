@@ -21,6 +21,8 @@ import { allowPublicForm, type AuthForm } from "@/lib/security/rate-limit";
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const SIGN_UPS_CLOSED =
   "New accounts aren't open on this site yet. You can try everything in the demo, no account needed.";
+const NO_EMAIL_NOW =
+  "We can't send confirmation emails right now, so no account was created. You can try everything in the demo, no account needed.";
 const TOO_MANY = "Too many attempts from your network. Wait a while and try again.";
 
 /** Per-IP budget for the public auth forms (checked after validation, before Supabase). */
@@ -86,9 +88,20 @@ export async function signUpAction(_: FormState, formData: FormData): Promise<Fo
       };
     }
     logger.warn("auth.sign_up_failed", { code: error.code, status: error.status });
+    if (error.code === "email_address_invalid") {
+      return {
+        status: "error",
+        fieldErrors: { email: ["This address can't receive email. Check it for typos."] },
+        values,
+      };
+    }
     // Supabase's built-in sender only writes to the project's team: no SMTP provider yet.
     if (error.code === "email_address_not_authorized") {
       return { status: "error", message: SIGN_UPS_CLOSED, values };
+    }
+    // A few messages an hour without a provider, so this can come before the error above.
+    if (error.code === "over_email_send_rate_limit") {
+      return { status: "error", message: NO_EMAIL_NOW, values };
     }
     return { status: "error", message: GENERIC_ERROR, values };
   }

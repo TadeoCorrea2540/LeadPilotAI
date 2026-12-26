@@ -123,6 +123,8 @@ const dateFmt = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
+  // Fixed, so the server and a browser anywhere in the world write the same day.
+  timeZone: "UTC",
 });
 
 const columns = helper.columns([

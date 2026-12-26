@@ -4,6 +4,8 @@ AI-assisted lead qualification and sales-ops workspace: capture inbound leads, r
 score them with an explainable rubric, draft follow-ups that a human approves, sync to a CRM and
 book meetings — with every automated step traceable.
 
+**[Try the live demo](https://leadpilot-ai-sales.vercel.app/demo)**: no account needed, you get a private copy of fictional data.
+
 > **Status:** portfolio project, in active development. See [TASKS.md](TASKS.md) for milestone
 > progress and [ARCHITECTURE.md](ARCHITECTURE.md) for design and decisions. Demo data is
 > fictional and all demo integrations are simulated.
@@ -44,7 +46,8 @@ What each suite covers, and what it doesn't: [docs/testing.md](docs/testing.md).
 ## Deployment
 
 Vercel and Supabase, with n8n optional on its own host. Steps, costs to know about and a checklist:
-[docs/deployment.md](docs/deployment.md). Nothing is deployed yet.
+[docs/deployment.md](docs/deployment.md). The demo runs at
+[leadpilot-ai-sales.vercel.app](https://leadpilot-ai-sales.vercel.app); new accounts are not open there yet (no email provider).
 
 ## Security notes
 
